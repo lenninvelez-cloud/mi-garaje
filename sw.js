@@ -1,8 +1,8 @@
 // Service worker de Mi Garaje PRO.
 // Sube VERSION cada vez que publiques cambios para que los celulares se actualicen.
-const VERSION = 'mg-v1';
+const VERSION = 'mg-v3';
 const CORE = ['./', './index.html', './app.css', './supabase.js', './manifest.webmanifest',
-  './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
+  './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting()));
