@@ -1,0 +1,7 @@
+MI GARAJE PRO - APP INSTALABLE (PWA)
+
+Sube TODO el contenido de esta carpeta (no la carpeta, sus archivos) a un repositorio de GitHub:
+index.html, app.css, supabase.js, sw.js, manifest.webmanifest y la carpeta icons.
+
+Cuando cambies algo: edita index.html y sube la nueva version. Si quieres que los
+celulares se actualicen de inmediato, cambia VERSION en sw.js (mg-v1 -> mg-v2).

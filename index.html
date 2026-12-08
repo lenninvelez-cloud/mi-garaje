@@ -1,0 +1,3213 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Mi Garaje PRO</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="stylesheet" href="app.css">
+  <script src="supabase.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body { font-family: 'Inter', sans-serif; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .animate-fade { animation: fadeIn 0.22s ease-out forwards; }
+
+    /* Hoja de vida (PDF): solo se ve al imprimir */
+    #printArea { display: none; }
+    @media print {
+      @page { size: A4; margin: 14mm 12mm; }
+      html, body { background: #fff !important; color: #111 !important; }
+      body > *:not(#printArea) { display: none !important; }
+      #printArea { display: block !important; font-family: 'Inter', Arial, sans-serif; font-size: 10.5px; line-height: 1.4; color: #111; }
+      #printArea h1 { font-size: 20px; margin: 0; }
+      #printArea h2 { font-size: 12.5px; margin: 14px 0 5px; padding-bottom: 3px; border-bottom: 1.5px solid #111; text-transform: uppercase; letter-spacing: .04em; break-after: avoid; }
+      #printArea .pv-head { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: 3px solid #111; padding-bottom: 8px; }
+      #printArea .pv-sub { color: #555; font-size: 10px; }
+      #printArea .pv-plate { font-family: 'JetBrains Mono', monospace; font-size: 22px; font-weight: 800; border: 2px solid #111; border-radius: 6px; padding: 2px 10px; }
+      #printArea .pv-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px 14px; }
+      #printArea .pv-grid.two { grid-template-columns: 1fr 1fr; }
+      #printArea .pv-k { color: #666; font-size: 9px; text-transform: uppercase; letter-spacing: .03em; }
+      #printArea .pv-v { font-weight: 600; word-break: break-word; }
+      #printArea table { width: 100%; border-collapse: collapse; margin-top: 2px; }
+      #printArea thead { display: table-header-group; }
+      #printArea th { text-align: left; font-size: 9px; text-transform: uppercase; color: #444; border-bottom: 1px solid #111; padding: 3px 4px; }
+      #printArea td { border-bottom: 1px solid #ccc; padding: 3px 4px; vertical-align: top; word-break: break-word; }
+      #printArea tr { break-inside: avoid; }
+      #printArea .pv-r { text-align: right; white-space: nowrap; }
+      #printArea .pv-bad { font-weight: 800; }
+      #printArea .pv-total { text-align: right; font-weight: 800; margin-top: 4px; }
+      #printArea .pv-empty { color: #777; font-style: italic; }
+      #printArea .pv-foot { margin-top: 16px; padding-top: 6px; border-top: 1px solid #999; color: #666; font-size: 9px; }
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-amber-500 selection:text-slate-950">
+
+  <!-- ===================================================================== -->
+  <!-- PANTALLA DE CONEXIÓN / INICIO DE SESIÓN EN SUPABASE                   -->
+  <!-- ===================================================================== -->
+  <div id="authScreen" class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-b from-slate-900 via-slate-950 to-slate-950">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 shadow-2xl space-y-6 animate-fade">
+      <div class="flex items-center gap-3">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 shadow-lg shadow-amber-500/20">
+          <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-xl font-extrabold tracking-tight text-white">Mi Garaje <span class="text-amber-400">PRO</span></h1>
+          <p class="text-xs text-slate-400">Control Mecánico • Catálogo Maestro en la Nube</p>
+        </div>
+      </div>
+
+      <!-- Configuración de credenciales Supabase (oculta por defecto al estar preconfigurada) -->
+      <div id="supabaseSetupBox" class="hidden bg-slate-950/90 border border-amber-500/30 rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold uppercase tracking-wider text-amber-400">Conexión Base de Datos</span>
+          <span id="connBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Conectado</span>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Supabase Project URL</label>
+          <input id="inputSbUrl" type="url" placeholder="https://tu-proyecto.supabase.co"
+                 class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">Supabase Publishable / Anon Key</label>
+          <input id="inputSbKey" type="password" placeholder="sb_publishable_..."
+                 class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:outline-none focus:border-amber-400" />
+        </div>
+        <button onclick="saveSupabaseConfig()"
+                class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold border border-slate-700 transition">
+          Actualizar Conexión Supabase
+        </button>
+      </div>
+
+      <!-- Formulario de Login / Registro -->
+      <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
+        <div class="grid grid-cols-2 gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800">
+          <button type="button" id="tabLoginBtn" onclick="setAuthMode('login')"
+                  class="py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition">
+            Iniciar Sesión
+          </button>
+          <button type="button" id="tabSignupBtn" onclick="setAuthMode('signup')"
+                  class="py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">
+            Crear Cuenta
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Correo electrónico</label>
+          <input id="authEmail" type="email" required placeholder="conductor@ejemplo.com"
+                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-300 mb-1">Contraseña</label>
+          <input id="authPassword" type="password" required minlength="6" placeholder="Mínimo 6 caracteres"
+                 class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-sm text-white focus:outline-none focus:border-amber-400" />
+        </div>
+
+        <button type="submit" id="authSubmitBtn"
+                class="w-full py-3 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-300 hover:to-orange-400 text-slate-950 font-bold text-sm shadow-lg shadow-amber-500/20 transition">
+          Entrar a Mi Garaje
+        </button>
+      </form>
+
+      <div class="pt-2 border-t border-slate-800 flex flex-col gap-2">
+        <button type="button" onclick="enterOfflineDemoMode()"
+                class="w-full py-2.5 rounded-xl bg-slate-800/70 hover:bg-slate-800 text-slate-300 text-xs font-medium transition">
+          Continuar sin cuenta (Modo Local / Demo)
+        </button>
+        <button type="button" onclick="document.getElementById('supabaseSetupBox').classList.toggle('hidden')"
+                class="w-full py-1.5 text-[11px] text-slate-500 hover:text-slate-300 transition">
+          ⚙️ Configuración avanzada de servidor
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- APLICACIÓN PRINCIPAL                                                  -->
+  <!-- ===================================================================== -->
+  <div id="appContainer" class="hidden max-w-5xl mx-auto pb-28">
+    <!-- Header superior -->
+    <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-black shadow">
+            MG
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base font-extrabold text-white leading-tight">Mi Garaje <span class="text-amber-400">PRO</span></h1>
+              <span id="syncStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
+                Nube Activa
+              </span>
+            </div>
+            <p id="userEmailLabel" class="text-[11px] text-slate-400 truncate max-w-[190px] sm:max-w-xs">Cargando...</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openAddVehicleModal()"
+                  class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/15 transition">
+            <span>+ Vehículo</span>
+          </button>
+          <button onclick="openOptionsModal()" title="Opciones y Catálogo"
+                  class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Selector horizontal de vehículos -->
+      <div id="vehicleSelectorBar" class="flex items-center gap-2 overflow-x-auto no-scrollbar pt-3 pb-1"></div>
+    </header>
+
+    <!-- Contenido Dinámico -->
+    <main id="mainContent" class="p-4 space-y-5"></main>
+
+    <!-- Navegación Inferior -->
+    <nav class="fixed bottom-0 inset-x-0 z-30 bg-slate-950/95 backdrop-blur-md border-t border-slate-800 px-2 py-2">
+      <div class="max-w-xl mx-auto grid grid-cols-6 gap-1">
+        <button onclick="switchTab('dashboard')" data-tab="dashboard" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <span class="text-base">🏠</span>
+          <span>Garaje</span>
+        </button>
+        <button onclick="switchTab('manual')" data-tab="manual" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <span class="text-base">📋</span>
+          <span>Manual</span>
+        </button>
+        <button onclick="switchTab('services')" data-tab="services" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <span class="text-base">🔧</span>
+          <span>Servicios</span>
+        </button>
+        <button onclick="switchTab('docs')" data-tab="docs" title="Documentos" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <span class="text-base">📄</span>
+          <span>Docs</span>
+        </button>
+        <button onclick="switchTab('issues')" data-tab="issues" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <span class="text-base">⚠️</span>
+          <span>Novedades</span>
+        </button>
+        <button onclick="switchTab('specs')" data-tab="specs" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold">
+          <span class="text-base">🔩</span>
+          <span>Torques</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL GENÉRICO Y TOAST                                                -->
+  <!-- ===================================================================== -->
+  <div id="modalBackdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div id="modalContent" class="w-full sm:max-w-lg bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl"></div>
+  </div>
+
+  <div id="confirmBackdrop" class="hidden fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4">
+    <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-2xl">
+      <p id="confirmMessage" class="text-sm text-white break-words"></p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="confirmCancel" class="py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">Cancelar</button>
+        <button type="button" id="confirmOk" class="py-3 rounded-xl bg-rose-700 hover:bg-rose-600 text-white text-xs font-bold">Eliminar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="printArea"></div>
+
+  <div id="errorBanner" class="hidden fixed bottom-0 inset-x-0 z-[80] bg-rose-900 text-rose-50 text-[11px] px-3 py-2 break-words"></div>
+
+  <div id="toastBox" class="fixed top-4 right-4 z-[70] hidden max-w-xs bg-slate-800 border border-slate-700 text-white px-4 py-3 rounded-2xl shadow-xl text-xs font-medium"></div>
+
+  <script>
+    // Si algo falla en el código, se muestra en pantalla en vez de quedar en silencio
+    function showFatal(msg) {
+      const b = document.getElementById('errorBanner');
+      if (!b) return;
+      b.textContent = 'Error: ' + msg;
+      b.classList.remove('hidden');
+    }
+    window.addEventListener('error', e => showFatal(e.message || 'desconocido'));
+    window.addEventListener('unhandledrejection', e => showFatal((e.reason && e.reason.message) || String(e.reason)));
+
+    // =========================================================================
+    // 1. CONFIGURACIÓN DE SUPABASE (Preconfigurada con tu proyecto en la nube)
+    // =========================================================================
+    const DEFAULT_SUPABASE_URL = 'https://lkrmaokwdddjqalviacy.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_UsFxgFlCRBN2UAJsA4ziyA_tCVbM2Mn';
+
+    // Algunos entornos (vistas previas, modo privado) bloquean localStorage.
+    // Con esto la app sigue funcionando en vez de quedarse muerta.
+    const safeStore = {
+      get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+      set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+    };
+
+    const SUPABASE_CONFIG = {
+      url: safeStore.get('mg_sb_url') || DEFAULT_SUPABASE_URL,
+      anonKey: safeStore.get('mg_sb_key') || DEFAULT_SUPABASE_KEY
+    };
+
+    let sbClient = null;
+    let profile = { name: '', phone: '' };
+    let currentUser = null;
+    let isOfflineMode = false;
+    let authMode = 'login';
+
+    // Catálogo de respaldo local por si se entra sin conexión
+    const FALLBACK_CATALOG = [
+      {
+        id: 'tpl-re-bear650',
+        type: 'moto',
+        brand: 'Royal Enfield',
+        model: 'Bear 650',
+        specs: {
+          tirePressureFront: '32 PSI',
+          tirePressureRear: '36 PSI / 39 PSI',
+          oilSpec: '10W-50 Full Sintético JASO MA2 (3.1L)',
+          oilFilter: 'Royal Enfield Ref. 575139/F',
+          sparkPlug: 'Bosch UR5CC / NGK CR8E',
+          torques: [
+            { part: 'Tornillo drenaje cárter', value: '18 lb-ft (25 Nm)' },
+            { part: 'Eje rueda trasera', value: '74 lb-ft (100 Nm)' }
+          ]
+        },
+        manualSchedule: [
+          { task: 'Limpieza, tensión y lubricación de cadena', intervalKm: 1000, action: 'L', category: 'Kit de arrastre / Transmisión', notes: 'Holgura: 25 - 30 mm.' },
+          { task: 'Cambio aceite 10W-50 Sintético + Filtro', intervalKm: 10000, action: 'R', category: 'Cambio de aceite', notes: 'Capacidad 3.1L.' }
+        ]
+      }
+    ];
+
+    let accessoriesTableMissing = false;
+    let state = {
+      catalog: [],
+      vehicles: [],
+      maintenances: [],
+      documents: [],
+      issues: [],
+      accessories: [],
+      selectedVehicleId: null,
+      detailVehicleId: null,
+      activeTab: 'dashboard',
+      reorderMode: false,
+      alertsExpanded: false
+    };
+
+    // =========================================================================
+    // 2. CONEXIÓN CON SUPABASE Y AUTENTICACIÓN
+    // =========================================================================
+    function initSupabaseClient() {
+      const url = (SUPABASE_CONFIG.url || '').trim();
+      const key = (SUPABASE_CONFIG.anonKey || '').trim();
+      const badge = document.getElementById('connBadge');
+
+      if (!url || !key || !window.supabase) {
+        if (badge) {
+          badge.textContent = 'Sin configurar';
+          badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30';
+        }
+        return false;
+      }
+
+      try {
+        sbClient = window.supabase.createClient(url, key);
+        if (badge) {
+          badge.textContent = 'Listo';
+          badge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30';
+        }
+        return true;
+      } catch (err) {
+        console.error('Error inicializando Supabase:', err);
+        return false;
+      }
+    }
+
+    function saveSupabaseConfig() {
+      const url = document.getElementById('inputSbUrl').value.trim();
+      const key = document.getElementById('inputSbKey').value.trim();
+      if (!url || !key) {
+        showToast('Ingresa la URL y la llave de Supabase.', 'error');
+        return;
+      }
+      SUPABASE_CONFIG.url = url;
+      SUPABASE_CONFIG.anonKey = key;
+      safeStore.set('mg_sb_url', url);
+      safeStore.set('mg_sb_key', key);
+      if (initSupabaseClient()) {
+        showToast('Conexión con Supabase actualizada.');
+      } else {
+        showToast('Revisa el formato de URL y Key.', 'error');
+      }
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      const loginBtn = document.getElementById('tabLoginBtn');
+      const signupBtn = document.getElementById('tabSignupBtn');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      if (mode === 'login') {
+        loginBtn.className = 'py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition';
+        signupBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+        submitBtn.textContent = 'Entrar a Mi Garaje';
+      } else {
+        signupBtn.className = 'py-2 rounded-lg text-xs font-bold bg-amber-500 text-slate-950 transition';
+        loginBtn.className = 'py-2 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition';
+        submitBtn.textContent = 'Crear Cuenta y Entrar';
+      }
+    }
+
+    async function handleAuthSubmit(e) {
+      e.preventDefault();
+      if (!sbClient && !initSupabaseClient()) {
+        showToast(window.supabase
+          ? 'No se pudo conectar con Supabase. Revisa la URL y la llave en la configuración avanzada.'
+          : 'No cargó la librería de Supabase. Revisa tu internet o desactiva bloqueadores de anuncios.', 'error');
+        return;
+      }
+
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value;
+      const submitBtn = document.getElementById('authSubmitBtn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Entrando...';
+
+      try {
+        if (authMode === 'login') {
+          const { data, error } = await sbClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          if (!data?.session?.user) {
+            throw new Error('No se obtuvo una sesión activa. Verifica tu correo o credenciales.');
+          }
+          currentUser = data.session.user;
+          isOfflineMode = false;
+          await bootstrapCloudApp();
+        } else {
+          const { data, error } = await sbClient.auth.signUp({ email, password });
+          if (error) throw error;
+          if (!data?.session?.user) {
+            showToast('Cuenta creada. Revisa tu correo para confirmar o desactiva "Confirm email" en Supabase.', 'error');
+            return;
+          }
+          currentUser = data.session.user;
+          isOfflineMode = false;
+          await bootstrapCloudApp();
+          showToast('Cuenta creada y conectada a la nube.');
+        }
+      } catch (err) {
+        console.error('Error de autenticación:', err);
+        showToast(err.message || 'Error al autenticar.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        setAuthMode(authMode);
+      }
+    }
+
+    async function enterOfflineDemoMode() {
+      isOfflineMode = true;
+      currentUser = { id: 'local-demo-user', email: 'Modo Local (Sin cuenta)' };
+      state.catalog = cloneDeep(FALLBACK_CATALOG);
+      loadLocalBackup();
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appContainer').classList.remove('hidden');
+      loadProfile();
+      const badge = document.getElementById('syncStatusBadge');
+      badge.textContent = 'Modo Local';
+      badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700 font-semibold';
+      state.detailVehicleId = null;
+      state.activeTab = 'dashboard';
+      renderAll();
+    }
+
+    async function handleSignOut() {
+      try {
+        if (sbClient && !isOfflineMode) {
+          await sbClient.auth.signOut();
+        }
+      } catch (err) {
+        console.warn('Error al cerrar sesión:', err);
+      }
+      currentUser = null;
+      isOfflineMode = false;
+      state.vehicles = [];
+      state.maintenances = [];
+      state.documents = [];
+      state.issues = [];
+      state.accessories = [];
+      state.selectedVehicleId = null;
+      state.detailVehicleId = null;
+      state.activeTab = 'dashboard';
+      document.getElementById('mainContent').innerHTML = '';
+      document.getElementById('vehicleSelectorBar').innerHTML = '';
+      document.getElementById('appContainer').classList.add('hidden');
+      document.getElementById('authScreen').classList.remove('hidden');
+    }
+
+    // =========================================================================
+    // 3. CARGA DEL CATÁLOGO MAESTRO Y DATOS DEL USUARIO EN SUPABASE
+    // =========================================================================
+    // Los datos del Modo Local se guardan aparte. Los de la cuenta en la nube
+    // nunca se copian al navegador.
+    const LOCAL_KEY = 'mg_demo_data';
+
+    // Las versiones anteriores mezclaban ambos en 'mg_local_backup'. Se conservan
+    // solo los vehículos creados en Modo Local (id "veh-...") y se borra lo demás.
+    function migrateOldBackup() {
+      try {
+        const raw = localStorage.getItem('mg_local_backup');
+        if (!raw) return;
+        const old = JSON.parse(raw);
+        const vehicles = (old.vehicles || []).filter(v => String(v.id).startsWith('veh-'));
+        const ids = new Set(vehicles.map(v => v.id));
+        const own = list => (list || []).filter(x => ids.has(x.vehicleId));
+        if (vehicles.length && !localStorage.getItem(LOCAL_KEY)) {
+          localStorage.setItem(LOCAL_KEY, JSON.stringify({
+            vehicles,
+            maintenances: own(old.maintenances),
+            documents: own(old.documents),
+            issues: own(old.issues),
+            accessories: []
+          }));
+        }
+        localStorage.removeItem('mg_local_backup');
+      } catch (err) {
+        console.warn('No se pudo migrar el respaldo anterior:', err);
+      }
+    }
+
+    function saveLocalBackup() {
+      if (!isOfflineMode) return;
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify({
+          vehicles: state.vehicles,
+          maintenances: state.maintenances,
+          documents: state.documents,
+          issues: state.issues,
+          accessories: state.accessories
+        }));
+      } catch (err) {
+        console.warn('No se pudo guardar respaldo local:', err);
+      }
+    }
+
+    function loadLocalBackup() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        state.vehicles = parsed.vehicles || [];
+        state.maintenances = parsed.maintenances || [];
+        state.documents = parsed.documents || [];
+        state.issues = parsed.issues || [];
+        state.accessories = parsed.accessories || [];
+        if (state.vehicles.length && !state.selectedVehicleId) {
+          state.selectedVehicleId = state.vehicles[0].id;
+        }
+      } catch (err) {
+        console.warn('No se pudo leer respaldo local:', err);
+      }
+    }
+
+    async function bootstrapCloudApp() {
+      document.getElementById('authScreen').classList.add('hidden');
+      document.getElementById('appContainer').classList.remove('hidden');
+      loadProfile();
+      const badge = document.getElementById('syncStatusBadge');
+      badge.textContent = 'Nube Activa';
+      badge.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold';
+
+      await loadCatalogFromSupabase();
+      await loadUserCloudData();
+      state.detailVehicleId = null;
+      state.activeTab = 'dashboard';
+      renderAll();
+    }
+
+    async function loadCatalogFromSupabase() {
+      if (!sbClient) {
+        state.catalog = cloneDeep(FALLBACK_CATALOG);
+        return;
+      }
+      try {
+        const { data, error } = await sbClient
+          .from('catalog_models')
+          .select('*')
+          .eq('is_active', true)
+          .order('brand', { ascending: true });
+
+        if (error) throw error;
+        if (Array.isArray(data) && data.length > 0) {
+          state.catalog = data.map(row => ({
+            id: row.id,
+            type: row.type,
+            brand: row.brand,
+            model: row.model,
+            specs: row.specs || {},
+            manualSchedule: row.manual_schedule || []
+          }));
+        } else {
+          state.catalog = cloneDeep(FALLBACK_CATALOG);
+        }
+      } catch (err) {
+        console.warn('Usando catálogo de respaldo:', err);
+        state.catalog = cloneDeep(FALLBACK_CATALOG);
+      }
+    }
+
+    async function loadUserCloudData() {
+      if (!sbClient || !currentUser || isOfflineMode) return;
+
+      const [vRes, mRes, dRes, iRes] = await Promise.all([
+        sbClient.from('user_vehicles').select('*').eq('user_id', currentUser.id).order('sort_order', { ascending: true }),
+        sbClient.from('maintenances').select('*').eq('user_id', currentUser.id).order('date', { ascending: false }),
+        sbClient.from('documents').select('*').eq('user_id', currentUser.id).order('expiry_date', { ascending: true }),
+        sbClient.from('mechanical_issues').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: false })
+      ]);
+
+      if (vRes.error) throw vRes.error;
+      if (mRes.error) throw mRes.error;
+      if (dRes.error) throw dRes.error;
+      if (iRes.error) throw iRes.error;
+
+      // Accesorios: si la tabla aún no existe, la app sigue funcionando
+      accessoriesTableMissing = false;
+      state.accessories = [];
+      try {
+        const aRes = await sbClient.from('accessories').select('*').eq('user_id', currentUser.id).order('created_at', { ascending: true });
+        if (aRes.error) {
+          accessoriesTableMissing = true;
+          console.warn('Accesorios no disponibles:', aRes.error.message);
+        } else {
+          state.accessories = (aRes.data || []).map(a => ({
+            id: a.id, vehicleId: a.vehicle_id, name: a.name, brand: a.brand || '', purchaseValue: Number(a.purchase_value || 0)
+          }));
+        }
+      } catch (e) { accessoriesTableMissing = true; }
+
+      state.vehicles = (vRes.data || []).map(v => ({
+        id: v.id,
+        templateId: v.template_id,
+        type: v.type,
+        brand: v.brand,
+        model: v.model,
+        plate: v.plate,
+        year: v.year,
+        odometer: v.odometer,
+        color: v.color || '',
+        picoYPlacaDays: v.pico_y_placa_days || [],
+        sortOrder: v.sort_order || 0,
+        specs: v.specs || {},
+        manualSchedule: v.manual_schedule || []
+      }));
+
+      if (state.vehicles.length && !state.selectedVehicleId) {
+        state.selectedVehicleId = state.vehicles[0].id;
+      }
+
+      state.maintenances = (mRes.data || []).map(m => ({
+        id: m.id,
+        vehicleId: m.vehicle_id,
+        category: m.category,
+        date: m.date,
+        kmDone: m.km_done,
+        nextKm: m.next_km,
+        nextDate: m.next_date,
+        cost: Number(m.cost || 0),
+        workshop: m.workshop || '',
+        notes: m.notes || ''
+      }));
+
+      state.documents = (dRes.data || []).map(d => ({
+        id: d.id,
+        vehicleId: d.vehicle_id,
+        name: d.name,
+        entity: d.entity || '',
+        policyNumber: d.policy_number || '',
+        phone: d.phone || '',
+        expiryDate: d.expiry_date
+      }));
+
+      state.issues = (iRes.data || []).map(i => ({
+        id: i.id,
+        vehicleId: i.vehicle_id,
+        date: i.date,
+        description: i.description,
+        criticality: i.criticality || 'media',
+        reported: !!i.reported,
+        resolved: !!i.resolved,
+        resolvedDate: i.resolved_date || ''
+      }));
+    }
+
+    // =========================================================================
+    // 4. UTILIDADES Y HELPERS
+    // =========================================================================
+    function cloneDeep(obj) {
+      return JSON.parse(JSON.stringify(obj));
+    }
+
+    // Convierte texto en algo seguro para insertar dentro del HTML
+    function esc(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Ventana de confirmación propia. Devuelve true solo si se toca "Eliminar"
+    function confirmDelete(message) {
+      return new Promise(resolve => {
+        const box = document.getElementById('confirmBackdrop');
+        const ok = document.getElementById('confirmOk');
+        const cancel = document.getElementById('confirmCancel');
+        document.getElementById('confirmMessage').textContent = message;
+        box.classList.remove('hidden');
+        const finish = answer => {
+          box.classList.add('hidden');
+          ok.onclick = null;
+          cancel.onclick = null;
+          resolve(answer);
+        };
+        ok.onclick = () => finish(true);
+        cancel.onclick = () => finish(false);
+      });
+    }
+
+    // Borra una fila en la nube. En modo local no hay nada que borrar allí
+    async function deleteCloudRow(table, id) {
+      if (isOfflineMode || !sbClient || !currentUser) return true;
+      const { error } = await sbClient.from(table).delete().eq('id', id);
+      if (error) {
+        showToast('No se pudo eliminar: ' + error.message, 'error');
+        return false;
+      }
+      return true;
+    }
+
+    function formatNumber(num) {
+      return Number(num || 0).toLocaleString('es-CO');
+    }
+
+    function formatCurrency(val) {
+      return new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        maximumFractionDigits: 0
+      }).format(Number(val || 0));
+    }
+
+    function todayISO() {
+      // Fecha local del dispositivo (toISOString usa UTC y en Colombia adelanta el día)
+      const d = new Date();
+      const mes = String(d.getMonth() + 1).padStart(2, '0');
+      const dia = String(d.getDate()).padStart(2, '0');
+      return `${d.getFullYear()}-${mes}-${dia}`;
+    }
+
+    const SERVICE_CATEGORIES = ['Cambio de aceite', 'Filtros', 'Frenos', 'Llantas', 'Kit de arrastre / Transmisión', 'Sincronización', 'Batería / Eléctrico', 'Otro'];
+
+    // Suma meses a una fecha AAAA-MM-DD (31 ene + 1 mes = 28 feb)
+    function addMonthsISO(iso, months) {
+      const [y, m, d] = iso.split('-').map(Number);
+      const total = (m - 1) + Number(months);
+      const ny = y + Math.floor(total / 12);
+      const nm = ((total % 12) + 12) % 12;
+      const lastDay = new Date(ny, nm + 1, 0).getDate();
+      return `${ny}-${String(nm + 1).padStart(2, '0')}-${String(Math.min(d, lastDay)).padStart(2, '0')}`;
+    }
+
+    // Estado de una tarea del plan: vence por km, por fecha, o por lo que ocurra primero.
+    // Usa el último servicio guardado en la tarea; si no hay, el historial de su categoría.
+    function getTaskStatus(v, item) {
+      let lastKm = item.lastKm != null ? Number(item.lastKm) : null;
+      let lastDate = item.lastDate || null;
+      if (lastKm === null && !lastDate) {
+        const hist = state.maintenances.filter(m => m.vehicleId === v.id && m.category === item.category);
+        if (hist.length) {
+          const latest = hist.reduce((a, b) => (Number(b.kmDone) > Number(a.kmDone) ? b : a));
+          lastKm = Number(latest.kmDone);
+          lastDate = latest.date || null;
+        }
+      }
+      const intKm = Number(item.intervalKm) || 0;
+      const intMonths = Number(item.intervalMonths) || 0;
+      const base = { lastKm, lastDate, nextKm: null, nextDate: null, remKm: null, remDays: null };
+      if ((lastKm === null && !lastDate) || (!intKm && !intMonths)) {
+        return { ...base, state: 'unknown' };
+      }
+      const nextKm = (lastKm !== null && intKm) ? lastKm + intKm : null;
+      const nextDate = (lastDate && intMonths) ? addMonthsISO(lastDate, intMonths) : null;
+      const remKm = nextKm !== null ? nextKm - Number(v.odometer || 0) : null;
+      const remDays = nextDate ? daysUntil(nextDate) : null;
+      let status = 'ok';
+      if ((remKm !== null && remKm <= 0) || (remDays !== null && remDays < 0)) status = 'overdue';
+      else if ((remKm !== null && remKm <= 500) || (remDays !== null && remDays <= 30)) status = 'soon';
+      return { ...base, nextKm, nextDate, remKm, remDays, state: status };
+    }
+
+    function describeTaskStatus(st) {
+      const parts = [];
+      if (st.remKm !== null) parts.push(st.remKm <= 0 ? `pasado por ${formatNumber(-st.remKm)} km` : `faltan ${formatNumber(st.remKm)} km`);
+      if (st.remDays !== null) parts.push(st.remDays < 0 ? `pasado por ${-st.remDays} días` : st.remDays === 0 ? 'vence hoy' : `faltan ${st.remDays} días`);
+      return parts.join(' · ');
+    }
+
+    function daysUntil(dateStr) {
+      if (!dateStr) return 999;
+      const target = new Date(dateStr + 'T00:00:00');
+      const now = new Date();
+      now.setHours(0, 0, 0, 0);
+      return Math.ceil((target - now) / (1000 * 60 * 60 * 24));
+    }
+
+    function getPicoYPlacaStatus(vehicle) {
+      const daysMap = ['Dom', 'Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'];
+      const todayLabel = daysMap[new Date().getDay()];
+      const days = vehicle.picoYPlacaDays || [];
+      if (days.includes(todayLabel)) {
+        return { hasRestriction: true, label: `Pico y Placa HOY (${todayLabel})` };
+      }
+      const configuredText = days.length ? days.join(', ') : 'Sin días configurados';
+      return { hasRestriction: false, label: `Libre hoy (${todayLabel}) • Config: ${configuredText}` };
+    }
+
+    function showToast(msg, type = 'success') {
+      const box = document.getElementById('toastBox');
+      if (!box) return;
+      box.textContent = msg;
+      box.className = `fixed top-4 right-4 z-[70] max-w-xs px-4 py-3 rounded-2xl shadow-xl text-xs font-medium border animate-fade ${
+        type === 'error'
+          ? 'bg-rose-950/95 border-rose-700 text-rose-100'
+          : 'bg-slate-800/95 border-slate-700 text-white'
+      }`;
+      box.classList.remove('hidden');
+      clearTimeout(showToast._timer);
+      showToast._timer = setTimeout(() => box.classList.add('hidden'), 3400);
+    }
+
+    function openModal(html) {
+      const backdrop = document.getElementById('modalBackdrop');
+      const content = document.getElementById('modalContent');
+      content.innerHTML = html;
+      backdrop.classList.remove('hidden');
+    }
+
+    function closeModal() {
+      const backdrop = document.getElementById('modalBackdrop');
+      backdrop.classList.add('hidden');
+      document.getElementById('modalContent').innerHTML = '';
+    }
+
+    // =========================================================================
+    // 5. RENDERIZADO DE RESUMEN Y DETALLE
+    // =========================================================================
+    function switchTab(tabName) {
+      if (tabName === 'dashboard') {
+        backToGarageOverview();
+        return;
+      }
+      state.activeTab = tabName;
+      if (!state.detailVehicleId && state.selectedVehicleId) {
+        state.detailVehicleId = state.selectedVehicleId;
+      }
+      renderAll();
+    }
+
+    function selectVehicleForDetail(vehicleId, keepTab = null) {
+      state.selectedVehicleId = vehicleId;
+      state.detailVehicleId = vehicleId;
+      if (keepTab) {
+        state.activeTab = keepTab;
+      } else if (state.activeTab === 'dashboard') {
+        state.activeTab = 'dashboard';
+      }
+      renderAll();
+    }
+
+    function backToGarageOverview() {
+      state.detailVehicleId = null;
+      state.activeTab = 'dashboard';
+      renderAll();
+    }
+
+    function updateNavButtons() {
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const isActive = btn.dataset.tab === state.activeTab;
+        btn.className = isActive
+          ? 'nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30'
+          : 'nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold text-slate-400 hover:text-slate-200';
+      });
+    }
+
+    function renderVehicleSelector() {
+      const bar = document.getElementById('vehicleSelectorBar');
+      if (!state.vehicles.length) {
+        bar.innerHTML = `<span class="text-xs text-slate-500">Sin vehículos registrados aún. Toca "+ Vehículo" para comenzar.</span>`;
+        return;
+      }
+
+      const overviewChip = `
+        <button onclick="backToGarageOverview()"
+                class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
+                  !state.detailVehicleId
+                    ? 'bg-amber-500 text-slate-950 border-amber-400'
+                    : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                }">
+          🏠 Todos (${state.vehicles.length})
+        </button>
+      `;
+
+      const chips = state.vehicles.map(v => {
+        const active = state.detailVehicleId === v.id;
+        return `
+          <button onclick="selectVehicleForDetail('${v.id}')"
+                  class="shrink-0 px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 ${
+                    active
+                      ? 'bg-amber-500 text-slate-950 border-amber-400'
+                      : 'bg-slate-900 text-slate-300 border-slate-800 hover:border-slate-700'
+                  }">
+            <span>${v.type === 'moto' ? '🏍️' : '🚙'}</span>
+            <span>${esc(v.brand)} ${esc(v.model)}</span>
+            <span class="font-mono text-[10px] opacity-80">${esc(v.plate)}</span>
+          </button>
+        `;
+      }).join('');
+
+      bar.innerHTML = overviewChip + chips;
+    }
+
+    function renderAll() {
+      renderVehicleSelector();
+      updateNavButtons();
+      // El modo Ordenar solo existe en el resumen del garaje
+      if (state.activeTab !== 'dashboard' || state.detailVehicleId) state.reorderMode = false;
+
+      if (!state.vehicles.length) {
+        document.getElementById('mainContent').innerHTML = `
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-3 animate-fade">
+            <div class="text-3xl">🛠️</div>
+            <h2 class="text-base font-extrabold text-white">Tu garaje está vacío</h2>
+            <p class="text-xs text-slate-400 max-w-sm mx-auto">
+              Crea tu primer vehículo seleccionando un modelo de la base de datos maestra. Se clonará automáticamente su tabla de mantenimiento y torques.
+            </p>
+            <button onclick="openAddVehicleModal()"
+                    class="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg">
+              + Agregar Primer Vehículo
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      if (!state.detailVehicleId && state.activeTab === 'dashboard') {
+        renderGarageOverview();
+        return;
+      }
+
+      const activeId = state.detailVehicleId || state.selectedVehicleId || state.vehicles[0].id;
+      const v = state.vehicles.find(item => item.id === activeId) || state.vehicles[0];
+      state.selectedVehicleId = v.id;
+      state.detailVehicleId = v.id;
+
+      if (state.activeTab === 'manual') return renderManualTab(v);
+      if (state.activeTab === 'services') return renderServicesTab(v);
+      if (state.activeTab === 'docs') return renderDocsTab(v);
+      if (state.activeTab === 'issues') return renderIssuesTab(v);
+      if (state.activeTab === 'specs') return renderSpecsTab(v);
+      renderVehicleDetail(v);
+    }
+
+    const DOC_TYPES = [
+      { name: 'SOAT', label: 'SOAT', short: 'SOAT' },
+      { name: 'Revisión Técnico-Mecánica', label: 'Técnico-Mecánica', short: 'Tecno' },
+      { name: 'Seguro Todo Riesgo', label: 'Seguro', short: 'Seguro' },
+      { name: 'Impuesto Vehicular', label: 'Impuesto', short: 'Impuesto' },
+      { name: 'Responsabilidad Civil', label: 'Resp. Civil', short: 'Resp. Civil' }
+    ];
+
+    // Próximo vencimiento de un tipo de documento: el más cercano que aún no vence;
+    // si todos ya vencieron, el más reciente. Devuelve null si no hay ninguno.
+    function nextDocExpiry(vehicleId, name) {
+      const list = state.documents
+        .filter(d => d.vehicleId === vehicleId && d.name === name && d.expiryDate)
+        .map(d => ({ doc: d, days: daysUntil(d.expiryDate) }));
+      if (!list.length) return null;
+      const upcoming = list.filter(x => x.days >= 0).sort((a, b) => a.days - b.days);
+      if (upcoming.length) return upcoming[0];
+      return list.sort((a, b) => b.days - a.days)[0];
+    }
+
+    // Un registro por cada tipo de documento (el vigente o el más reciente).
+    // Evita que un SOAT viejo, ya renovado, siga apareciendo como vencido.
+    function currentDocs(vehicleId) {
+      const names = [...new Set(state.documents.filter(d => d.vehicleId === vehicleId).map(d => d.name))];
+      return names.map(n => nextDocExpiry(vehicleId, n)).filter(Boolean);
+    }
+
+    // El impuesto vehicular no cuenta en las alertas ni en el resumen del garaje:
+    // vence a fin de año pero se paga hasta abril. Sigue visible en Docs y en el detalle.
+    const SUMMARY_EXCLUDED_DOCS = ['Impuesto Vehicular'];
+
+    function docDaysLook(days) {
+      if (days === null) return { value: '—', note: 'Sin registro', box: 'bg-slate-950/60 border-slate-800', text: 'text-slate-500' };
+      if (days < 0) return { value: `${-days} d`, note: 'Vencido', box: 'bg-rose-500/15 border-rose-500/40', text: 'text-rose-300' };
+      if (days === 0) return { value: 'Hoy', note: 'Vence hoy', box: 'bg-rose-500/15 border-rose-500/40', text: 'text-rose-300' };
+      if (days <= 30) return { value: `${days} d`, note: 'Por vencer', box: 'bg-amber-500/15 border-amber-500/40', text: 'text-amber-300' };
+      return { value: `${days} d`, note: 'Vigente', box: 'bg-emerald-500/10 border-emerald-500/30', text: 'text-emerald-300' };
+    }
+
+    // Cuatro cajas con los días que faltan para cada vencimiento del vehículo
+    function renderDocCountdown(vehicleId) {
+      return `
+        <div class="grid grid-cols-3 sm:grid-cols-5 gap-1.5">
+          ${DOC_TYPES.map(t => {
+            const next = nextDocExpiry(vehicleId, t.name);
+            const look = docDaysLook(next ? next.days : null);
+            const phone = next && next.doc.phone;
+            const open = phone
+              ? `<button type="button" onclick="event.stopPropagation(); copyDocPhone('${next.doc.id}')" class="w-full rounded-xl border px-1.5 py-2 text-center hover:brightness-125 active:scale-95 transition ${look.box}"`
+              : `<div class="rounded-xl border px-1.5 py-2 text-center ${look.box}"`;
+            return `
+              ${open} title="${esc(t.name)}${next ? ' • ' + esc(next.doc.expiryDate) : ''}${phone ? ' • Toca para copiar ' + esc(phone) : ''}">
+                <div class="text-[10px] font-semibold text-slate-300 truncate">${esc(t.label)}</div>
+                <div class="text-sm font-extrabold font-mono ${look.text}">${look.value}</div>
+                <div class="text-[9px] ${look.text}">${look.note}</div>
+                ${phone ? '<div class="text-[10px] text-slate-200 font-semibold mt-0.5">📞 copiar</div>' : ''}
+              ${phone ? '</button>' : '</div>'}`;
+          }).join('')}
+        </div>`;
+    }
+
+    // Reúne lo urgente de todos los vehículos: documentos, mantenimientos y novedades graves
+    function collectAlerts() {
+      const alerts = [];
+      state.vehicles.forEach(v => {
+        const who = `${v.brand} ${v.model} (${v.plate})`;
+        currentDocs(v.id).forEach(({ doc: d, days }) => {
+          if (SUMMARY_EXCLUDED_DOCS.includes(d.name)) return;
+          if (days > 30) return;
+          alerts.push({ sev: days < 0 ? 0 : 1, order: days, icon: '📄', vehicleId: v.id, tab: 'docs', who,
+            title: d.name, detail: days < 0 ? `Vencido hace ${-days} días` : days === 0 ? 'Vence hoy' : `Vence en ${days} días` });
+        });
+        (v.manualSchedule || []).forEach(t => {
+          const st = getTaskStatus(v, t);
+          if (st.state !== 'overdue' && st.state !== 'soon') return;
+          alerts.push({ sev: st.state === 'overdue' ? 0 : 1, order: st.remDays !== null ? st.remDays : (st.remKm || 0) / 50, icon: '🔧', vehicleId: v.id, tab: 'manual', who,
+            title: t.task, detail: (st.state === 'overdue' ? 'Vencido: ' : 'Próximo: ') + describeTaskStatus(st) });
+        });
+        state.issues.filter(i => i.vehicleId === v.id && !i.resolved && i.criticality === 'alta').forEach(i => {
+          alerts.push({ sev: 0, order: -999, icon: '⚠️', vehicleId: v.id, tab: 'issues', who,
+            title: i.description, detail: `Novedad de criticidad alta • ${i.date}` });
+        });
+      });
+      return alerts.sort((a, b) => a.sev - b.sev || a.order - b.order);
+    }
+
+    function toggleAlerts() {
+      state.alertsExpanded = !state.alertsExpanded;
+      renderAll();
+    }
+
+    function renderAlertsPanel() {
+      const alerts = collectAlerts();
+      if (!alerts.length) {
+        return `<div class="bg-emerald-500/10 border border-emerald-500/30 rounded-2xl px-3 py-2 text-xs font-semibold text-emerald-300">✅ Todo al día: nada por atender.</div>`;
+      }
+      const LIMIT = 3;
+      const urgent = alerts.filter(a => a.sev === 0).length;
+      const shown = state.alertsExpanded ? alerts : alerts.slice(0, LIMIT);
+      const hidden = alerts.length - LIMIT;
+      return `
+        <div class="bg-slate-900 border ${urgent ? 'border-rose-500/40' : 'border-amber-500/30'} rounded-2xl p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-white">🔔 Alertas (${alerts.length})</h3>
+            <span class="text-[11px] text-slate-400">${urgent} urgente(s)</span>
+          </div>
+          <div class="space-y-1.5">
+            ${shown.map(a => `
+              <button onclick="selectVehicleForDetail('${a.vehicleId}', '${a.tab}')"
+                      class="w-full text-left flex items-start gap-2 px-2.5 py-2 rounded-xl border ${a.sev === 0 ? 'bg-rose-500/10 border-rose-500/30' : 'bg-amber-500/10 border-amber-500/30'} hover:brightness-125 transition">
+                <span class="text-sm leading-none mt-0.5">${a.icon}</span>
+                <span class="min-w-0 flex-1">
+                  <span class="block text-xs font-bold text-white truncate">${esc(a.title)}</span>
+                  <span class="block text-[11px] ${a.sev === 0 ? 'text-rose-300' : 'text-amber-300'} font-semibold truncate">${esc(a.detail)} <span class="text-slate-400 font-normal">• ${esc(a.who)}</span></span>
+                </span>
+              </button>
+            `).join('')}
+          </div>
+          ${hidden > 0 ? `
+            <button onclick="toggleAlerts()" class="w-full py-1.5 rounded-lg text-[11px] font-semibold text-slate-300 hover:text-white bg-slate-800/60 hover:bg-slate-800">
+              ${state.alertsExpanded ? 'Mostrar menos ▴' : `Ver las ${hidden} restantes ▾`}
+            </button>` : ''}
+        </div>`;
+    }
+
+    // Antigüedad de la última lectura del kilometraje (se entiende como la última vez que se usó)
+    function odometerAge(v) {
+      const d = v.specs?.odometerDate;
+      if (!d) return { days: null, warn: true, short: 'sin fecha', full: 'Km sin fecha de lectura' };
+      const days = Math.max(0, -daysUntil(d));
+      const when = days === 0 ? 'hoy' : days === 1 ? 'ayer' : `hace ${days} d`;
+      return { days, warn: days >= 30, short: when, full: `Km actualizado ${when}` };
+    }
+
+    // El documento que vence primero (o que ya venció) de todos los del vehículo
+    function mostUrgentDoc(vehicleId) {
+      const list = currentDocs(vehicleId).filter(x => !SUMMARY_EXCLUDED_DOCS.includes(x.doc.name));
+      return list.length ? list.sort((a, b) => a.days - b.days)[0] : null;
+    }
+
+    // Cuatro indicadores compactos para la tarjeta del resumen
+    function renderVehicleIndicators(v) {
+      const tile = (label, value, note, box, text, attrs = '') => `
+        <div class="rounded-xl border px-2.5 py-2 min-w-0 ${box} ${attrs ? 'cursor-pointer hover:brightness-125' : ''}" ${attrs}>
+          <div class="text-[10px] uppercase tracking-wide text-slate-400 font-semibold truncate">${label}</div>
+          <div class="text-sm font-extrabold ${text} truncate">${value}</div>
+          <div class="text-[10px] ${text} opacity-80 truncate">${note}</div>
+        </div>`;
+      const red = ['bg-rose-500/15 border-rose-500/40', 'text-rose-300'];
+      const amber = ['bg-amber-500/15 border-amber-500/40', 'text-amber-300'];
+      const green = ['bg-emerald-500/10 border-emerald-500/30', 'text-emerald-300'];
+      const gray = ['bg-slate-950/60 border-slate-800', 'text-slate-400'];
+
+      // 1. Pico y placa de hoy
+      const configured = (v.picoYPlacaDays || []).length > 0;
+      const pyp = getPicoYPlacaStatus(v);
+      const c1 = !configured ? gray : pyp.hasRestriction ? red : green;
+      const t1 = tile('Pico y placa', !configured ? 'Sin definir' : pyp.hasRestriction ? 'HOY' : 'Libre hoy',
+        configured ? esc(v.picoYPlacaDays.join(' · ')) : 'Edita el vehículo', c1[0], c1[1]);
+
+      // 2. Próximo vencimiento: solo el documento más cercano
+      const next = mostUrgentDoc(v.id);
+      let t2;
+      if (!next) {
+        t2 = tile('Próximo vencimiento', 'Sin documentos', 'Registra uno en Docs', gray[0], gray[1]);
+      } else {
+        const known = DOC_TYPES.find(t => t.name === next.doc.name);
+        const name = esc(known ? known.short : next.doc.name);
+        const d = next.days;
+        const c = d <= 0 ? red : d <= 30 ? amber : green;
+        const hasPhone = !!next.doc.phone;
+        const when = d < 0 ? `hace ${-d} días` : esc(next.doc.expiryDate);
+        t2 = tile('Próximo vencimiento', d < 0 ? `${name} vencido` : d === 0 ? `${name} hoy` : `${name} ${d} d`,
+          hasPhone ? `${when} · 📞 copiar` : when, c[0], c[1],
+          hasPhone ? `onclick="event.stopPropagation(); copyDocPhone('${next.doc.id}')" title="Toca para copiar ${esc(next.doc.phone)}"` : '');
+      }
+
+      // 3. Mantenimiento y novedades, en un solo cuadro
+      const open = state.issues.filter(i => i.vehicleId === v.id && !i.resolved);
+      const high = open.filter(i => i.criticality === 'alta').length;
+      const states = (v.manualSchedule || []).map(t => getTaskStatus(v, t).state);
+      const overdue = states.filter(x => x === 'overdue').length;
+      const soon = states.filter(x => x === 'soon').length;
+      const mCol = overdue ? red : soon ? amber : green;
+      const iCol = !open.length ? green : high ? red : amber;
+      const worst = (overdue || high) ? red : (soon || open.length) ? amber : green;
+      const half = (icon, label, value, note, col) => `
+        <div class="min-w-0">
+          <div class="text-[10px] uppercase tracking-wide text-slate-400 font-semibold truncate">${icon} ${label}</div>
+          <div class="text-sm font-extrabold ${col[1]} truncate">${value}</div>
+          ${note ? `<div class="text-[10px] ${col[1]} opacity-80 truncate">${note}</div>` : ''}
+        </div>`;
+      const t3 = `
+        <div class="col-span-2 rounded-xl border px-2.5 py-2 grid grid-cols-2 gap-3 ${worst[0]}">
+          ${half('🔧', 'Mantenimiento', overdue ? `${overdue} vencido(s)` : soon ? `${soon} próximo(s)` : 'Al día', overdue && soon ? `${soon} próximo(s)` : '', mCol)}
+          ${half('⚠️', 'Novedades', open.length ? `${open.length} abierta(s)` : 'Ninguna', high ? `${high} de criticidad alta` : '', iCol)}
+        </div>`;
+
+      return `<div class="grid grid-cols-2 gap-2">${t1}${t2}${t3}</div>`;
+    }
+
+    function toggleReorderMode() {
+      state.reorderMode = !state.reorderMode;
+      renderAll();
+    }
+
+    // Mueve un vehículo: where = -1 (subir), 1 (bajar) o 'end' (al final). El orden se guarda.
+    async function moveVehicle(id, where) {
+      if (moveVehicle._busy) return;
+      const list = state.vehicles;
+      const from = list.findIndex(v => v.id === id);
+      if (from < 0) return;
+      const to = where === 'end' ? list.length - 1 : from + where;
+      if (to < 0 || to >= list.length || to === from) return;
+
+      const prevArray = [...list];
+      const prevOrders = list.map(v => v.sortOrder);
+      const [item] = list.splice(from, 1);
+      list.splice(to, 0, item);
+      const changed = [];
+      list.forEach((v, i) => { if (v.sortOrder !== i) { v.sortOrder = i; changed.push(v); } });
+      renderAll();
+
+      if (!isOfflineMode && sbClient && currentUser) {
+        moveVehicle._busy = true;
+        try {
+          const results = await Promise.all(changed.map(v =>
+            sbClient.from('user_vehicles').update({ sort_order: v.sortOrder }).eq('id', v.id)));
+          const failed = results.find(r => r.error);
+          if (failed) {
+            state.vehicles = prevArray;
+            prevArray.forEach((v, i) => { v.sortOrder = prevOrders[i]; });
+            renderAll();
+            showToast('No se pudo guardar el orden: ' + failed.error.message, 'error');
+          }
+        } finally {
+          moveVehicle._busy = false;
+        }
+      } else {
+        saveLocalBackup();
+      }
+    }
+
+    function renderReorderList() {
+      const n = state.vehicles.length;
+      const btn = 'px-2.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold disabled:opacity-30 disabled:hover:bg-slate-800';
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-3 animate-fade">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg font-extrabold text-white">Ordenar vehículos</h2>
+              <p class="text-xs text-slate-400">Manda al final los que atiendes menos. El orden se guarda solo.</p>
+            </div>
+            <button onclick="toggleReorderMode()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Listo</button>
+          </div>
+          <div class="space-y-2">
+            ${state.vehicles.map((v, i) => `
+              <div class="flex items-center gap-2 bg-slate-900 border border-slate-800 rounded-2xl p-2.5">
+                <span class="w-6 text-center text-xs font-mono text-slate-500">${i + 1}</span>
+                <div class="min-w-0 flex-1">
+                  <div class="text-xs font-bold text-white truncate">${v.type === 'moto' ? '🏍️' : '🚙'} ${esc(v.brand)} ${esc(v.model)}</div>
+                  <div class="text-[10px] font-mono text-slate-400">${esc(v.plate)}</div>
+                </div>
+                <button onclick="moveVehicle('${v.id}', -1)" ${i === 0 ? 'disabled' : ''} class="${btn}" title="Subir">▲</button>
+                <button onclick="moveVehicle('${v.id}', 1)" ${i === n - 1 ? 'disabled' : ''} class="${btn}" title="Bajar">▼</button>
+                <button onclick="moveVehicle('${v.id}', 'end')" ${i === n - 1 ? 'disabled' : ''} class="${btn}" title="Mandar al final">⤓ Final</button>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderGarageOverview() {
+      if (state.reorderMode) { renderReorderList(); return; }
+      const totalOpenIssues = state.issues.filter(i => !i.resolved).length;
+      const withPending = state.vehicles.filter(v =>
+        (v.manualSchedule || []).some(t => ['overdue', 'soon'].includes(getTaskStatus(v, t).state))).length;
+
+      const cardsHtml = state.vehicles.map(v => {
+        const age = odometerAge(v);
+        return `
+          <div onclick="selectVehicleForDetail('${v.id}')"
+               class="cursor-pointer bg-slate-900 hover:bg-slate-900/80 border border-slate-800 hover:border-amber-500/40 rounded-2xl p-3 space-y-2.5 transition shadow-lg">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="px-2 py-0.5 rounded-md bg-amber-500/15 text-amber-300 font-mono text-[11px] font-bold border border-amber-500/30">${esc(v.plate)}</span>
+                  <span class="text-[11px] text-slate-400 truncate">${esc(v.year)} ${v.color ? '• ' + esc(v.color) : ''}</span>
+                </div>
+                <h3 class="text-sm font-extrabold text-white mt-1 break-words">${v.type === 'moto' ? '🏍️' : '🚙'} ${esc(v.brand)} ${esc(v.model)}</h3>
+              </div>
+              <div class="text-right shrink-0">
+                <div class="text-sm font-mono font-extrabold text-amber-400">${formatNumber(v.odometer)} km</div>
+                <div class="text-[10px] ${age.warn ? 'text-amber-400' : 'text-slate-400'}">${age.full}</div>
+                <button onclick="event.stopPropagation(); openOdometerModal('${v.id}')"
+                        class="mt-1 px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 text-[11px] font-bold shadow">
+                  📍 Actualizar km
+                </button>
+              </div>
+            </div>
+
+            ${renderVehicleIndicators(v)}
+          </div>
+        `;
+      }).join('');
+
+      const stat = (value, label, cls) => `
+        <div class="flex-1 text-center">
+          <div class="text-base font-extrabold ${cls}">${value}</div>
+          <div class="text-[10px] text-slate-400">${label}</div>
+        </div>`;
+
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-3 animate-fade">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-base font-extrabold text-white">Mi garaje</h2>
+            ${state.vehicles.length > 1 ? `
+              <button onclick="toggleReorderMode()" class="shrink-0 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-bold text-xs">⇅ Ordenar</button>` : ''}
+          </div>
+
+          ${renderAlertsPanel()}
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            ${cardsHtml}
+          </div>
+
+          <div class="flex items-center divide-x divide-slate-800 bg-slate-900/60 border border-slate-800 rounded-2xl py-2">
+            ${stat(state.vehicles.length, 'Vehículos', 'text-white')}
+            ${stat(totalOpenIssues, 'Novedades', totalOpenIssues ? 'text-amber-400' : 'text-emerald-400')}
+            ${stat(withPending, 'Mant. pendiente', withPending ? 'text-amber-400' : 'text-emerald-400')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderVehicleDetail(v) {
+      const pyp = getPicoYPlacaStatus(v);
+      const openIssues = state.issues.filter(i => i.vehicleId === v.id && !i.resolved);
+      const docs = state.documents.filter(d => d.vehicleId === v.id);
+      const vMaint = state.maintenances.filter(m => m.vehicleId === v.id);
+      const totalSpent = vMaint.reduce((acc, m) => acc + Number(m.cost || 0), 0);
+
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <button onclick="backToGarageOverview()"
+                  class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300">
+            ← Todos los vehículos
+          </button>
+
+          <!-- Tarjeta Hero del Vehículo Activo -->
+          <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-slate-800 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-xl">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <div class="flex items-center gap-2">
+                  <span class="px-2.5 py-0.5 rounded-lg bg-amber-500/15 text-amber-300 font-mono text-xs font-bold border border-amber-500/30">${esc(v.plate)}</span>
+                  <span class="text-xs text-slate-400">${esc(v.year)} ${v.color ? '• ' + esc(v.color) : ''}</span>
+                </div>
+                <h2 class="text-xl font-extrabold text-white mt-1">${esc(v.brand)} ${esc(v.model)}</h2>
+              </div>
+              <div class="flex items-center gap-2">
+                <button onclick="openPdfModal('${v.id}')"
+                        class="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-xs text-amber-300 border border-amber-500/40 font-semibold">
+                  📄 Hoja de vida
+                </button>
+                <button onclick="openEditVehicleModal('${v.id}')"
+                        class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs text-slate-300 border border-slate-700">
+                  Editar
+                </button>
+              </div>
+            </div>
+
+            <!-- Odómetro Rápido -->
+            <div class="bg-slate-950/80 border border-slate-800 rounded-2xl p-3.5 flex items-center justify-between gap-3">
+              <div>
+                <div class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold">Odómetro Actual</div>
+                <div class="text-2xl font-mono font-extrabold text-amber-400">${formatNumber(v.odometer)} <span class="text-xs text-slate-400 font-sans">km</span></div>
+                <div class="text-[11px] ${odometerAge(v).warn ? 'text-amber-400' : 'text-slate-400'}">${odometerAge(v).full}</div>
+              </div>
+              <button onclick="openOdometerModal('${v.id}')"
+                      class="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow">
+                Actualizar Km
+              </button>
+            </div>
+
+            <!-- Pico y Placa -->
+            <div class="px-3.5 py-2.5 rounded-2xl border text-xs font-semibold flex items-center justify-between ${
+              pyp.hasRestriction
+                ? 'bg-rose-500/15 border-rose-500/40 text-rose-200'
+                : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+            }">
+              <span>🚦 ${esc(pyp.label)}</span>
+            </div>
+          </div>
+
+          <!-- KPIs Rápidos -->
+          <div class="grid grid-cols-3 gap-2.5">
+            <div onclick="switchTab('manual')" class="cursor-pointer bg-slate-900 border border-slate-800 rounded-2xl p-3.5 hover:border-slate-700">
+              <div class="text-[11px] text-slate-400">Plan Manual</div>
+              <div class="text-lg font-extrabold text-white mt-0.5">${(v.manualSchedule || []).length} <span class="text-xs font-normal text-slate-400">ítems</span></div>
+            </div>
+            <div onclick="switchTab('issues')" class="cursor-pointer bg-slate-900 border border-slate-800 rounded-2xl p-3.5 hover:border-slate-700">
+              <div class="text-[11px] text-slate-400">Pendientes</div>
+              <div class="text-lg font-extrabold ${openIssues.length ? 'text-amber-400' : 'text-emerald-400'} mt-0.5">${openIssues.length}</div>
+            </div>
+            <div onclick="switchTab('services')" class="cursor-pointer bg-slate-900 border border-slate-800 rounded-2xl p-3.5 hover:border-slate-700">
+              <div class="text-[11px] text-slate-400">Inversión</div>
+              <div class="text-sm font-extrabold text-white mt-1 truncate">${formatCurrency(totalSpent)}</div>
+            </div>
+          </div>
+
+          <!-- Vencimientos (SOAT / Tecno / Seguro / Impuesto) -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold text-white">📄 Próximos vencimientos</h3>
+              <button onclick="switchTab('docs')"
+                      class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-amber-300 text-xs font-semibold">
+                Gestionar documentos →
+              </button>
+            </div>
+            ${renderDocCountdown(v.id)}
+          </div>
+
+          ${renderAccessoriesCard(v)}
+        </div>
+      `;
+    }
+
+    function renderDocsTab(v) {
+      const docs = state.documents
+        .filter(d => d.vehicleId === v.id)
+        .sort((a, b) => String(a.expiryDate).localeCompare(String(b.expiryDate)));
+
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-white">📄 Documentos y Vencimientos</h2>
+              <p class="text-xs text-slate-400">${esc(v.brand)} ${esc(v.model)} (${esc(v.plate)})</p>
+            </div>
+            <button onclick="openDocumentModal('${v.id}')"
+                    class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+              + Documento
+            </button>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-2">
+            <h3 class="text-xs font-bold text-slate-300">Próximo vencimiento de cada documento</h3>
+            ${renderDocCountdown(v.id)}
+          </div>
+
+          ${docs.length === 0 ? `
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center text-xs text-slate-400">
+              Registra tu SOAT, Técnico-Mecánica, Seguro o Impuesto para controlar sus vencimientos.
+            </div>
+          ` : `
+            <div class="space-y-2">
+              ${docs.map(d => {
+                const look = docDaysLook(daysUntil(d.expiryDate));
+                const days = daysUntil(d.expiryDate);
+                const statusTxt = days < 0 ? `Vencido hace ${-days}d` : days === 0 ? 'Vence hoy' : `Vence en ${days}d`;
+                return `
+                  <div class="p-3 rounded-2xl bg-slate-900 border border-slate-800 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <div class="text-sm font-bold text-white break-words">${esc(d.name)}</div>
+                        <div class="text-[11px] text-slate-400 break-words">${esc(d.entity || 'Sin entidad')} • ${esc(d.expiryDate)}${d.policyNumber ? ' • N° ' + esc(d.policyNumber) : ''}</div>
+                        ${d.phone ? `
+                          <div class="flex items-center gap-2 mt-1.5">
+                            <button onclick="copyDocPhone('${d.id}')" title="Toca para copiar"
+                                    class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-mono font-bold">
+                              📞 ${esc(d.phone)} <span class="text-[10px] text-slate-400 font-sans font-normal">· copiar</span>
+                            </button>
+                            <a href="tel:${esc(String(d.phone).replace(/[^\d+]/g, ''))}" class="text-[11px] text-emerald-300 font-semibold">Llamar</a>
+                          </div>` : ''}
+                      </div>
+                      <span class="shrink-0 text-[10px] px-2.5 py-1 rounded-full border font-bold ${look.box} ${look.text}">${statusTxt}</span>
+                    </div>
+                    <div class="flex items-center justify-end gap-3 pt-1 border-t border-slate-800/80">
+                      <button onclick="openDocumentModal('${v.id}', '${d.id}')" class="text-amber-300 hover:text-amber-200 text-[11px] font-semibold">Editar / Renovar</button>
+                      <button onclick="deleteDocument('${d.id}')" class="text-slate-500 hover:text-rose-400 text-[11px] font-semibold">Eliminar</button>
+                    </div>
+                  </div>`;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderManualTab(v) {
+      const schedule = v.manualSchedule || [];
+      const rank = { overdue: 0, soon: 1, ok: 2, unknown: 3 };
+      const rows = schedule
+        .map((item, idx) => ({ item, idx, st: getTaskStatus(v, item) }))
+        .sort((a, b) => rank[a.st.state] - rank[b.st.state]);
+      const labels = { overdue: 'Vencido', soon: 'Próximo', ok: 'Al día', unknown: 'Sin registro' };
+      const colors = { overdue: 'text-rose-400', soon: 'text-amber-400', ok: 'text-emerald-400', unknown: 'text-slate-400' };
+
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-white">📋 Plan Periódico del Vehículo</h2>
+              <p class="text-xs text-slate-400">Según el manual de ${esc(v.brand)} ${esc(v.model)} (${esc(v.plate)}). Vence lo que ocurra primero: km o tiempo.</p>
+            </div>
+            <button onclick="openManualItemModal('${v.id}')"
+                    class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+              + Tarea
+            </button>
+          </div>
+
+          <div class="space-y-2.5">
+            ${rows.map(({ item, idx, st }) => `
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="flex flex-wrap gap-1">
+                      ${Number(item.intervalKm) ? `<span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-amber-300">Cada ${formatNumber(item.intervalKm)} km</span>` : ''}
+                      ${Number(item.intervalMonths) ? `<span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded bg-slate-800 text-sky-300">Cada ${formatNumber(item.intervalMonths)} meses</span>` : ''}
+                    </div>
+                    <h3 class="text-sm font-bold text-white mt-1">${esc(item.task)}</h3>
+                  </div>
+                  <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openServiceModal('${v.id}', ${idx})" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold">✓ Hecho</button>
+                    <button onclick="openManualItemModal('${v.id}', ${idx})" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-semibold">Editar</button>
+                    <button onclick="deleteManualItem('${v.id}', ${idx})" class="text-slate-500 hover:text-rose-400 text-xs px-1">✕</button>
+                  </div>
+                </div>
+                ${item.notes ? `<p class="text-xs text-slate-400">${esc(item.notes)}</p>` : ''}
+                <div class="pt-2 border-t border-slate-800/80 text-xs space-y-1">
+                  ${st.state === 'unknown' ? `
+                    <p class="text-slate-400">${(Number(item.intervalKm) || Number(item.intervalMonths))
+                      ? 'No hay registro del último servicio. Toca "✓ Hecho" si ya lo hiciste, o "Editar" para indicar cuándo.'
+                      : 'Falta definir el intervalo. Toca "Editar" y escribe los km o meses del manual.'}</p>
+                  ` : `
+                    <div class="text-slate-400">
+                      Último: <strong class="text-slate-200">${st.lastKm !== null ? formatNumber(st.lastKm) + ' km' : '—'}${st.lastDate ? ' • ' + esc(st.lastDate) : ''}</strong>
+                    </div>
+                    <div class="text-slate-400">
+                      Próximo: <strong class="text-slate-200">${st.nextKm !== null ? formatNumber(st.nextKm) + ' km' : ''}${st.nextKm !== null && st.nextDate ? ' o ' : ''}${st.nextDate ? esc(st.nextDate) : ''}</strong>
+                    </div>
+                    <div class="font-bold ${colors[st.state]}">${labels[st.state]}: ${describeTaskStatus(st)}</div>
+                  `}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
+    function renderServicesTab(v) {
+      const list = state.maintenances.filter(m => m.vehicleId === v.id);
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-white">🔧 Historial de Servicios</h2>
+              <p class="text-xs text-slate-400">Bitácora de mantenimientos realizados</p>
+            </div>
+            <button onclick="openServiceModal('${v.id}')"
+                    class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+              + Registrar Servicio
+            </button>
+          </div>
+
+          ${list.length === 0 ? `
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center text-xs text-slate-400">
+              Aún no has registrado mantenimientos para este vehículo.
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${list.map(m => `
+                <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-1.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-xs font-bold text-amber-400">${esc(m.category)}</span>
+                    <div class="flex items-center gap-2">
+                      <span class="text-xs font-mono text-slate-300">${esc(m.date)}</span>
+                      <button onclick="openEditServiceModal('${m.id}')" class="text-slate-400 hover:text-amber-300 text-[11px] font-semibold">Editar</button>
+                      <button onclick="deleteService('${m.id}')" class="text-slate-500 hover:text-rose-400 text-xs">✕</button>
+                    </div>
+                  </div>
+                  <div class="text-xs text-slate-300">
+                    Kilometraje: <strong>${formatNumber(m.kmDone)} km</strong> • Costo: <strong>${formatCurrency(m.cost)}</strong>
+                    ${m.workshop ? ` • Taller: ${esc(m.workshop)}` : ''}
+                  </div>
+                  ${m.notes ? `<p class="text-xs text-slate-400">${esc(m.notes)}</p>` : ''}
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderIssuesTab(v) {
+      const critRank = { alta: 1, media: 2, baja: 3 };
+      const list = state.issues
+        .filter(i => i.vehicleId === v.id)
+        .sort((a, b) => {
+          const aOpen = !a.resolved && !a.resolvedDate;
+          const bOpen = !b.resolved && !b.resolvedDate;
+          if (aOpen !== bOpen) return aOpen ? -1 : 1;
+          if (aOpen && bOpen) {
+            return (critRank[a.criticality] || 2) - (critRank[b.criticality] || 2);
+          }
+          const dateCmp = (b.resolvedDate || '').localeCompare(a.resolvedDate || '');
+          if (dateCmp !== 0) return dateCmp;
+          return (critRank[a.criticality] || 2) - (critRank[b.criticality] || 2);
+        });
+
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <h2 class="text-base font-extrabold text-white">⚠️ Novedades y Taller</h2>
+              <p class="text-xs text-slate-400">Pendientes ordenados por criticidad y fecha de cierre</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="shareIssuesToWorkshop('${v.id}')"
+                      class="px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">
+                Taller
+              </button>
+              <button onclick="openIssueModal('${v.id}')"
+                      class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+                + Novedad
+              </button>
+            </div>
+          </div>
+
+          ${list.length === 0 ? `
+            <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 text-center text-xs text-slate-400">
+              No hay novedades mecánicas registradas.
+            </div>
+          ` : `
+            <div class="space-y-2.5">
+              ${list.map(i => {
+                const critBadge = i.criticality === 'alta'
+                  ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                  : i.criticality === 'baja'
+                    ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                    : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+                return `
+                  <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex items-start gap-3 ${i.resolved ? 'opacity-65' : ''}">
+                    <input type="checkbox" ${i.resolved ? 'checked' : ''} onchange="toggleIssueResolved('${i.id}')"
+                           class="mt-1 w-4 h-4 accent-amber-500 rounded cursor-pointer" />
+                    <div class="flex-1 space-y-1">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="text-[10px] uppercase font-bold px-2 py-0.5 rounded border ${critBadge}">${esc(i.criticality)}</span>
+                        <span class="text-[11px] text-slate-400">
+                          Reporte: ${esc(i.date)} ${i.resolvedDate ? `• Cierre: <strong class="text-emerald-300">${esc(i.resolvedDate)}</strong>` : ''}
+                        </span>
+                      </div>
+                      <p class="text-xs font-medium text-white ${i.resolved ? 'line-through text-slate-400' : ''}">${esc(i.description)}</p>
+                    </div>
+                    <button onclick="deleteIssue('${i.id}')" class="text-slate-500 hover:text-rose-400 text-xs">✕</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `}
+        </div>
+      `;
+    }
+
+    function renderSpecsTab(v) {
+      const s = v.specs || {};
+      const torques = s.torques || [];
+      document.getElementById('mainContent').innerHTML = `
+        <div class="space-y-4 animate-fade">
+          <div class="flex items-center justify-between">
+            <div>
+              <h2 class="text-base font-extrabold text-white">🔩 Ficha Técnica y Torques</h2>
+              <p class="text-xs text-slate-400">Especificaciones independientes de ${esc(v.brand)} ${esc(v.model)}</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="openSpecsModal('${v.id}')"
+                      class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs">
+                Editar ficha
+              </button>
+              <button onclick="openAddTorqueModal('${v.id}')"
+                      class="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+                + Torque
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Aceite Recomendado</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.oilSpec || 'No especificado')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Filtro de Aceite</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.oilFilter || 'No especificado')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Presión Llanta Delantera</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.tirePressureFront || '-')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Presión Llanta Trasera</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.tirePressureRear || '-')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Medida Llanta Delantera</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.tireSizeFront || 'No especificado')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Medida Llanta Trasera</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.tireSizeRear || 'No especificado')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Ref. Pastas de Freno Delanteras</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.brakePadFront || 'No especificado')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800">
+              <div class="text-slate-400">Ref. Pastas de Freno Traseras</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.brakePadRear || 'No especificado')}</div>
+            </div>
+            <div class="p-3 rounded-2xl bg-slate-950/70 border border-slate-800 sm:col-span-2">
+              <div class="text-slate-400">Bujía(s)</div>
+              <div class="font-bold text-white mt-0.5">${esc(s.sparkPlug || 'No especificado')}</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-2">
+            <h3 class="text-sm font-bold text-white">Tabla de Torques Críticos</h3>
+            ${torques.length === 0 ? `<p class="text-xs text-slate-500">Sin torques registrados.</p>` : `
+              <div class="divide-y divide-slate-800">
+                ${torques.map((t, idx) => `
+                  <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                    <span class="text-slate-300">${esc(t.part)}</span>
+                    <div class="flex items-center gap-2">
+                      <span class="font-mono font-bold text-amber-400">${esc(t.value)}</span>
+                      <button onclick="deleteTorque('${v.id}', ${idx})" class="text-slate-500 hover:text-rose-400">✕</button>
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            `}
+          </div>
+        </div>
+      `;
+    }
+
+    // ---- Accesorios ----
+    function renderAccessoriesCard(v) {
+      const list = state.accessories.filter(a => a.vehicleId === v.id);
+      const total = list.reduce((sum, a) => sum + (Number(a.purchaseValue) || 0), 0);
+      return `
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-white">🧰 Accesorios</h3>
+            <button onclick="openAccessoryModal('${v.id}')" class="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">+ Accesorio</button>
+          </div>
+          ${list.length === 0 ? `<p class="text-xs text-slate-500">Sin accesorios registrados.</p>` : `
+            <div class="divide-y divide-slate-800">
+              ${list.map(a => `
+                <div class="py-2.5 flex items-center justify-between gap-2 text-xs">
+                  <div class="min-w-0">
+                    <p class="text-slate-200 font-semibold truncate">${esc(a.name)}</p>
+                    <p class="text-slate-500 truncate">${a.brand ? esc(a.brand) : 'Sin marca'}</p>
+                  </div>
+                  <div class="flex items-center gap-2 shrink-0">
+                    <span class="font-mono font-bold text-amber-400">${formatCurrency(a.purchaseValue)}</span>
+                    <button onclick="openAccessoryModal('${v.id}', '${a.id}')" class="text-slate-400 hover:text-white" title="Editar">✎</button>
+                    <button onclick="deleteAccessory('${a.id}')" class="text-slate-500 hover:text-rose-400" title="Eliminar">✕</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+            <div class="pt-2 border-t border-slate-800 flex justify-between text-xs">
+              <span class="text-slate-400">Total en accesorios</span>
+              <span class="font-mono font-extrabold text-white">${formatCurrency(total)}</span>
+            </div>
+          `}
+        </div>`;
+    }
+
+    function openAccessoryModal(vehicleId, accId = null) {
+      const a = accId ? state.accessories.find(x => x.id === accId) : null;
+      const field = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      const lbl = 'block text-[11px] font-semibold text-slate-400 mb-1';
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">${a ? 'Editar accesorio' : 'Nuevo accesorio'}</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <div><label class="${lbl}">Accesorio</label>
+            <input id="acName" type="text" maxlength="80" placeholder="Ej: Maletas laterales" value="${a ? esc(a.name) : ''}" class="${field}" /></div>
+          <div><label class="${lbl}">Marca</label>
+            <input id="acBrand" type="text" maxlength="60" placeholder="Ej: GIVI" value="${a ? esc(a.brand) : ''}" class="${field}" /></div>
+          <div><label class="${lbl}">Valor de compra (COP)</label>
+            <input id="acValue" type="number" min="0" step="1000" inputmode="numeric" placeholder="0" value="${a ? a.purchaseValue : ''}" class="${field}" /></div>
+          <button onclick="handleSaveAccessory('${vehicleId}', ${a ? `'${a.id}'` : 'null'})" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Guardar</button>
+        </div>
+      `);
+    }
+
+    async function handleSaveAccessory(vehicleId, accId) {
+      const name = document.getElementById('acName').value.trim();
+      const brand = document.getElementById('acBrand').value.trim();
+      const value = Number(document.getElementById('acValue').value || 0);
+      if (!name) { showToast('Escribe el nombre del accesorio.', 'error'); return; }
+      if (!(value >= 0)) { showToast('El valor no puede ser negativo.', 'error'); return; }
+      const item = { id: accId, vehicleId, name, brand, purchaseValue: value };
+      const cloud = !isOfflineMode && sbClient && currentUser;
+      if (cloud) {
+        const row = { vehicle_id: vehicleId, name, brand: brand || null, purchase_value: value };
+        let res;
+        if (accId) res = await sbClient.from('accessories').update(row).eq('id', accId).select().single();
+        else res = await sbClient.from('accessories').insert({ ...row, user_id: currentUser.id }).select().single();
+        if (res.error) {
+          const msg = String(res.error.message || '');
+          showToast(/accessories|relation|schema cache/i.test(msg)
+            ? 'Falta crear la tabla "accessories" en Supabase. Ejecuta el SQL de accesorios y vuelve a intentar.'
+            : msg, 'error');
+          return;
+        }
+        item.id = res.data.id;
+      } else if (!accId) {
+        item.id = 'acc-' + Date.now();
+      }
+      if (accId) state.accessories = state.accessories.map(x => x.id === accId ? item : x);
+      else state.accessories.push(item);
+      saveLocalBackup();
+      closeModal();
+      renderAll();
+      showToast(accId ? 'Accesorio actualizado.' : 'Accesorio agregado.');
+    }
+
+    async function deleteAccessory(id) {
+      if (!(await confirmDelete('¿Eliminar este accesorio?'))) return;
+      if (!(await deleteCloudRow('accessories', id))) return;
+      state.accessories = state.accessories.filter(a => a.id !== id);
+      saveLocalBackup();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 6. CREACIÓN Y EDICIÓN DE VEHÍCULOS DESDE CATÁLOGO MAESTRO
+    // =========================================================================
+    function openAddVehicleModal() {
+      const catalog = state.catalog.length ? state.catalog : FALLBACK_CATALOG;
+      const types = [...new Set(catalog.map(c => c.type))];
+      const defaultType = types.includes('moto') ? 'moto' : types[0];
+
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Nuevo Vehículo desde Catálogo</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <p class="text-xs text-slate-400">
+            Elige un modelo oficial de la base de datos. Se clonará una copia independiente de su plan de mantenimiento y torques para este vehículo.
+          </p>
+          <form onsubmit="handleCreateVehicle(event)" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Tipo</label>
+                <select id="nvType" onchange="updateCatalogBrandOptions()" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
+                  <option value="moto" ${defaultType === 'moto' ? 'selected' : ''}>🏍️ Motocicleta</option>
+                  <option value="carro" ${defaultType === 'carro' ? 'selected' : ''}>🚙 Automóvil / SUV</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Marca</label>
+                <select id="nvBrand" onchange="updateCatalogModelOptions()" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"></select>
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Modelo Oficial (Catálogo Maestro)</label>
+              <select id="nvModelId" required class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"></select>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Placa</label>
+                <input id="nvPlate" type="text" required placeholder="ABC12D" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white uppercase font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Año / Modelo</label>
+                <input id="nvYear" type="number" required value="2023" min="1950" max="2030" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Kilometraje Actual</label>
+                <input id="nvOdometer" type="number" required value="0" min="0" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Color / Alias</label>
+                <input id="nvColor" type="text" placeholder="Ej. Negra / Moto 2" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+              </div>
+            </div>
+
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Días Pico y Placa</label>
+              <div class="flex flex-wrap gap-1.5">
+                ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map(d => `
+                  <label class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" name="nvPyp" value="${d}" class="accent-amber-500" />
+                    <span>${d}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+
+            <button type="submit" id="btnSaveVehicle"
+                    class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs shadow-lg">
+              Crear Vehículo y Clonar Plantilla
+            </button>
+          </form>
+        </div>
+      `);
+      updateCatalogBrandOptions();
+    }
+
+    function updateCatalogBrandOptions() {
+      const type = document.getElementById('nvType').value;
+      const catalog = state.catalog.length ? state.catalog : FALLBACK_CATALOG;
+      const brands = [...new Set(catalog.filter(c => c.type === type).map(c => c.brand))];
+      const brandSelect = document.getElementById('nvBrand');
+      brandSelect.innerHTML = brands.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('');
+      updateCatalogModelOptions();
+    }
+
+    function updateCatalogModelOptions() {
+      const type = document.getElementById('nvType').value;
+      const brand = document.getElementById('nvBrand').value;
+      const catalog = state.catalog.length ? state.catalog : FALLBACK_CATALOG;
+      const models = catalog.filter(c => c.type === type && c.brand === brand);
+      const modelSelect = document.getElementById('nvModelId');
+      modelSelect.innerHTML = models.map(m => `<option value="${esc(m.id)}">${esc(m.model)}</option>`).join('');
+    }
+
+    async function handleCreateVehicle(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btnSaveVehicle');
+      btn.disabled = true;
+      btn.textContent = 'Guardando...';
+
+      try {
+        const templateId = document.getElementById('nvModelId').value;
+        const catalog = state.catalog.length ? state.catalog : FALLBACK_CATALOG;
+        const tpl = catalog.find(c => c.id === templateId);
+        if (!tpl) throw new Error('Selecciona un modelo válido del catálogo.');
+
+        const plate = document.getElementById('nvPlate').value.trim().toUpperCase();
+        const year = parseInt(document.getElementById('nvYear').value, 10) || new Date().getFullYear();
+        const odometer = parseInt(document.getElementById('nvOdometer').value, 10) || 0;
+        const color = document.getElementById('nvColor').value.trim();
+        const pyp = [...document.querySelectorAll('input[name="nvPyp"]:checked')].map(el => el.value);
+
+        const clonedSpecs = cloneDeep(tpl.specs || {});
+        clonedSpecs.odometerDate = todayISO();
+        const clonedSchedule = cloneDeep(tpl.manualSchedule || []);
+
+        if (!isOfflineMode && sbClient && currentUser) {
+          const payload = {
+            user_id: currentUser.id,
+            template_id: tpl.id,
+            type: tpl.type,
+            brand: tpl.brand,
+            model: tpl.model,
+            plate,
+            year,
+            odometer,
+            color,
+            pico_y_placa_days: pyp,
+            sort_order: state.vehicles.length,
+            specs: clonedSpecs,
+            manual_schedule: clonedSchedule
+          };
+          const { data, error } = await sbClient.from('user_vehicles').insert(payload).select().single();
+          if (error) throw error;
+
+          state.vehicles.push({
+            id: data.id,
+            templateId: data.template_id,
+            type: data.type,
+            brand: data.brand,
+            model: data.model,
+            plate: data.plate,
+            year: data.year,
+            odometer: data.odometer,
+            color: data.color,
+            picoYPlacaDays: data.pico_y_placa_days || [],
+            sortOrder: data.sort_order || 0,
+            specs: data.specs || {},
+            manualSchedule: data.manual_schedule || []
+          });
+          state.selectedVehicleId = data.id;
+        } else {
+          const localVehicle = {
+            id: 'veh-' + Date.now(),
+            templateId: tpl.id,
+            type: tpl.type,
+            brand: tpl.brand,
+            model: tpl.model,
+            plate,
+            year,
+            odometer,
+            color,
+            picoYPlacaDays: pyp,
+            sortOrder: state.vehicles.length,
+            specs: clonedSpecs,
+            manualSchedule: clonedSchedule
+          };
+          state.vehicles.push(localVehicle);
+          state.selectedVehicleId = localVehicle.id;
+          saveLocalBackup();
+        }
+
+        closeModal();
+        renderAll();
+        showToast(`${tpl.brand} ${tpl.model} agregado con su plan independiente.`);
+      } catch (err) {
+        console.error('Error creando vehículo:', err);
+        showToast(err.message || 'No se pudo crear el vehículo. Verifica tu sesión.', 'error');
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'Crear Vehículo y Clonar Plantilla';
+        }
+      }
+    }
+
+    function openEditVehicleModal(id) {
+      const v = state.vehicles.find(item => item.id === id);
+      if (!v) return;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Editar ${esc(v.brand)} ${esc(v.model)}</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleUpdateVehicle(event, '${v.id}')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Placa</label>
+                <input id="evPlate" type="text" required value="${esc(v.plate)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white uppercase font-mono" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Año</label>
+                <input id="evYear" type="number" required value="${esc(v.year)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Odómetro (km)</label>
+                <input id="evOdometer" type="number" required value="${v.odometer}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Color / Alias</label>
+                <input id="evColor" type="text" value="${esc(v.color)}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] text-slate-400 mb-1">Días Pico y Placa</label>
+              <div class="flex flex-wrap gap-1.5">
+                ${['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb'].map(d => `
+                  <label class="px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-800 text-xs flex items-center gap-1.5 cursor-pointer">
+                    <input type="checkbox" name="evPyp" value="${d}" ${(v.picoYPlacaDays || []).includes(d) ? 'checked' : ''} class="accent-amber-500" />
+                    <span>${d}</span>
+                  </label>
+                `).join('')}
+              </div>
+            </div>
+            <div class="flex gap-2 pt-2">
+              <button type="submit" class="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+                Guardar Cambios
+              </button>
+              <button type="button" onclick="deleteVehicle('${v.id}')" class="px-4 py-3 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 text-xs font-bold">
+                Eliminar
+              </button>
+            </div>
+          </form>
+        </div>
+      `);
+    }
+
+    async function handleUpdateVehicle(e, id) {
+      e.preventDefault();
+      const v = state.vehicles.find(item => item.id === id);
+      if (!v) return;
+      v.plate = document.getElementById('evPlate').value.trim().toUpperCase();
+      v.year = parseInt(document.getElementById('evYear').value, 10) || v.year;
+      const newOdometer = parseInt(document.getElementById('evOdometer').value, 10) || 0;
+      if (newOdometer !== v.odometer) v.specs = { ...(v.specs || {}), odometerDate: todayISO() };
+      v.odometer = newOdometer;
+      v.color = document.getElementById('evColor').value.trim();
+      v.picoYPlacaDays = [...document.querySelectorAll('input[name="evPyp"]:checked')].map(el => el.value);
+
+      if (!isOfflineMode && sbClient && currentUser) {
+        const { error } = await sbClient.from('user_vehicles').update({
+          plate: v.plate,
+          year: v.year,
+          odometer: v.odometer,
+          specs: v.specs,
+          color: v.color,
+          pico_y_placa_days: v.picoYPlacaDays,
+          updated_at: new Date().toISOString()
+        }).eq('id', v.id);
+        if (error) {
+          showToast(error.message, 'error');
+          return;
+        }
+      } else {
+        saveLocalBackup();
+      }
+      closeModal();
+      renderAll();
+      showToast('Vehículo actualizado.');
+    }
+
+    async function deleteVehicle(id) {
+      const v = state.vehicles.find(item => item.id === id);
+      if (!v) return;
+      const ok = await confirmDelete(`¿Eliminar ${v.brand} ${v.model} (${v.plate})? También se perderá su historial de servicios, documentos y novedades.`);
+      if (!ok) return;
+      if (!(await deleteCloudRow('user_vehicles', id))) return;
+      state.vehicles = state.vehicles.filter(v => v.id !== id);
+      state.maintenances = state.maintenances.filter(m => m.vehicleId !== id);
+      state.documents = state.documents.filter(d => d.vehicleId !== id);
+      state.issues = state.issues.filter(i => i.vehicleId !== id);
+      state.accessories = state.accessories.filter(a => a.vehicleId !== id);
+      state.selectedVehicleId = state.vehicles[0]?.id || null;
+      state.detailVehicleId = null;
+      state.activeTab = 'dashboard';
+      saveLocalBackup();
+      closeModal();
+      renderAll();
+      showToast('Vehículo eliminado.');
+    }
+
+    function openOdometerModal(id) {
+      const v = state.vehicles.find(item => item.id === id);
+      if (!v) return;
+      const age = odometerAge(v);
+      const cls = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Actualizar kilometraje</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <div>
+            <p class="text-xs font-bold text-white">${esc(v.brand)} ${esc(v.model)} (${esc(v.plate)})</p>
+            <p class="text-[11px] text-slate-400">Registrado: <strong class="text-slate-200">${formatNumber(v.odometer)} km</strong> • ${age.full.replace('Km ', '')}</p>
+          </div>
+          <form onsubmit="handleOdometerSave(event, '${v.id}')" class="space-y-3">
+            <div>
+              <label for="odoInput" class="block text-[11px] text-slate-400 mb-1">Kilometraje actual</label>
+              <input id="odoInput" type="number" inputmode="numeric" required min="0" value="${v.odometer}"
+                     oninput="checkOdometerWarning('${v.id}')"
+                     class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-lg font-mono font-bold text-amber-400" />
+              <p id="odoWarn" class="hidden mt-1 text-[11px] text-amber-400"></p>
+            </div>
+            <div>
+              <label for="odoDate" class="block text-[11px] text-slate-400 mb-1">Fecha de esta lectura</label>
+              <input id="odoDate" type="date" required value="${todayISO()}" max="${todayISO()}" class="${cls}" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">
+              Guardar kilometraje
+            </button>
+          </form>
+        </div>
+      `);
+      setTimeout(() => { const i = document.getElementById('odoInput'); if (i) { i.focus(); i.select(); } }, 60);
+    }
+
+    function checkOdometerWarning(id) {
+      const v = state.vehicles.find(item => item.id === id);
+      const input = document.getElementById('odoInput');
+      const warn = document.getElementById('odoWarn');
+      if (!v || !input || !warn) return;
+      const val = parseInt(input.value, 10);
+      const lower = !isNaN(val) && val < Number(v.odometer || 0);
+      warn.textContent = lower ? `Es menor que el registrado (${formatNumber(v.odometer)} km). Se guardará como corrección.` : '';
+      warn.classList.toggle('hidden', !lower);
+    }
+
+    async function handleOdometerSave(e, id) {
+      e.preventDefault();
+      const v = state.vehicles.find(item => item.id === id);
+      if (!v) return;
+      const km = parseInt(document.getElementById('odoInput').value, 10);
+      if (isNaN(km) || km < 0) { showToast('Escribe un kilometraje válido.', 'error'); return; }
+      const date = document.getElementById('odoDate').value || todayISO();
+
+      const prevOdometer = v.odometer;
+      const prevSpecs = cloneDeep(v.specs || {});
+      v.odometer = km;
+      v.specs = { ...(v.specs || {}), odometerDate: date };
+
+      if (!isOfflineMode && sbClient && currentUser) {
+        const { error } = await sbClient.from('user_vehicles').update({
+          odometer: km,
+          specs: v.specs,
+          updated_at: new Date().toISOString()
+        }).eq('id', v.id);
+        if (error) {
+          v.odometer = prevOdometer;
+          v.specs = prevSpecs;
+          showToast('No se pudo guardar: ' + error.message, 'error');
+          return;
+        }
+      } else {
+        saveLocalBackup();
+      }
+      closeModal();
+      renderAll();
+      showToast(`Kilometraje actualizado: ${formatNumber(km)} km.`);
+    }
+
+    // =========================================================================
+    // 7. OPERACIONES DE MANUAL, SERVICIOS, DOCUMENTOS, NOVEDADES Y TORQUES
+    // =========================================================================
+    async function persistVehicleJsonFields(v) {
+      if (!isOfflineMode && sbClient && currentUser) {
+        const { error } = await sbClient.from('user_vehicles').update({
+          specs: v.specs,
+          manual_schedule: v.manualSchedule,
+          updated_at: new Date().toISOString()
+        }).eq('id', v.id);
+        if (error) {
+          showToast('No se pudo guardar: ' + error.message, 'error');
+          return false;
+        }
+      } else {
+        saveLocalBackup();
+      }
+      return true;
+    }
+
+    function openManualItemModal(vehicleId, idx = null) {
+      const v = state.vehicles.find(x => x.id === vehicleId);
+      if (!v) return;
+      const item = idx !== null ? (v.manualSchedule || [])[idx] : null;
+      if (idx !== null && !item) return;
+      const cats = [...new Set([...SERVICE_CATEGORIES, ...(v.manualSchedule || []).map(t => t.category), item?.category].filter(Boolean))];
+      const field = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">${item ? 'Editar Tarea del Plan' : 'Nueva Tarea Periódica'}</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleSaveManualItem(event, '${vehicleId}', ${idx === null ? 'null' : idx})" class="space-y-3">
+            <input id="miTask" type="text" required value="${esc(item?.task)}" placeholder="Ej. Cambio líquido refrigerante" class="${field}" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Cada cuántos km</label>
+                <input id="miInterval" type="number" min="0" value="${item ? esc(item.intervalKm || '') : '5000'}" placeholder="Ej. 5000" class="${field}" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Cada cuántos meses</label>
+                <input id="miMonths" type="number" min="0" value="${esc(item?.intervalMonths || '')}" placeholder="Ej. 12" class="${field}" />
+              </div>
+            </div>
+            <p class="text-[11px] text-slate-500">Escribe lo que diga el manual. Puedes llenar uno o ambos; vence lo que ocurra primero.</p>
+            <select id="miCategory" class="${field}">
+              ${cats.map(c => `<option value="${esc(c)}" ${c === (item?.category || cats[0]) ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </select>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Último servicio: km (opcional)</label>
+                <input id="miLastKm" type="number" min="0" value="${item && item.lastKm != null ? esc(item.lastKm) : ''}" class="${field}" />
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Último servicio: fecha (opcional)</label>
+                <input id="miLastDate" type="date" value="${esc(item?.lastDate)}" class="${field}" />
+              </div>
+            </div>
+            <textarea id="miNotes" rows="2" placeholder="Notas técnicas..." class="${field}">${esc(item?.notes)}</textarea>
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">${item ? 'Guardar Cambios' : 'Agregar al Plan'}</button>
+          </form>
+        </div>
+      `);
+    }
+
+    async function handleSaveManualItem(e, vehicleId, idx) {
+      e.preventDefault();
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      if (!v) return;
+      const intervalKm = parseInt(document.getElementById('miInterval').value, 10) || 0;
+      const intervalMonths = parseInt(document.getElementById('miMonths').value, 10) || 0;
+      if (!intervalKm && !intervalMonths) {
+        showToast('Indica un intervalo en km, en meses o en ambos.', 'error');
+        return;
+      }
+      const lastKmRaw = document.getElementById('miLastKm').value.trim();
+      const data = {
+        task: document.getElementById('miTask').value.trim(),
+        intervalKm,
+        intervalMonths,
+        category: document.getElementById('miCategory').value,
+        notes: document.getElementById('miNotes').value.trim(),
+        lastKm: lastKmRaw === '' ? null : (parseInt(lastKmRaw, 10) || 0),
+        lastDate: document.getElementById('miLastDate').value || null
+      };
+      v.manualSchedule = v.manualSchedule || [];
+      const previous = cloneDeep(v.manualSchedule);
+      if (idx === null) v.manualSchedule.push({ action: 'R', ...data });
+      else Object.assign(v.manualSchedule[idx], data);
+      if (!(await persistVehicleJsonFields(v))) {
+        v.manualSchedule = previous;
+        return;
+      }
+      closeModal();
+      renderAll();
+      showToast(idx === null ? 'Tarea agregada al plan del vehículo.' : 'Tarea actualizada.');
+    }
+
+    async function deleteManualItem(vehicleId, idx) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      if (!v || !v.manualSchedule?.[idx]) return;
+      if (!(await confirmDelete(`¿Eliminar la tarea "${v.manualSchedule[idx].task}" del plan?`))) return;
+      const previous = cloneDeep(v.manualSchedule);
+      v.manualSchedule.splice(idx, 1);
+      if (!(await persistVehicleJsonFields(v))) v.manualSchedule = previous;
+      renderAll();
+    }
+
+    function openSpecsModal(vehicleId) {
+      const v = state.vehicles.find(x => x.id === vehicleId);
+      if (!v) return;
+      const s = v.specs || {};
+      const cls = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      const lbl = 'block text-[11px] text-slate-400 mb-1';
+      const fields = [
+        ['spOil', 'oilSpec', 'Aceite recomendado', ''],
+        ['spOilFilter', 'oilFilter', 'Filtro de aceite', ''],
+        ['spPadF', 'brakePadFront', 'Ref. pastas de freno delanteras', ''],
+        ['spPadR', 'brakePadRear', 'Ref. pastas de freno traseras', ''],
+        ['spTireF', 'tireSizeFront', 'Medida llanta delantera', 'Ej. 100/90-19'],
+        ['spTireR', 'tireSizeRear', 'Medida llanta trasera', 'Ej. 140/70-17'],
+        ['spPsiF', 'tirePressureFront', 'Presión llanta delantera', 'Ej. 32 PSI'],
+        ['spPsiR', 'tirePressureRear', 'Presión llanta trasera', 'Ej. 36 PSI'],
+        ['spPlug', 'sparkPlug', 'Bujía(s)', '']
+      ];
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Editar Ficha Técnica</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleSaveSpecs(event, '${vehicleId}')" class="space-y-3">
+            ${fields.map(([id, key, label, ph]) => `
+              <div>
+                <label class="${lbl}" for="${id}">${label}</label>
+                <input id="${id}" type="text" value="${esc(s[key])}" placeholder="${ph}" class="${cls}" />
+              </div>`).join('')}
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Guardar Ficha</button>
+          </form>
+        </div>
+      `);
+    }
+
+    async function handleSaveSpecs(e, vehicleId) {
+      e.preventDefault();
+      const v = state.vehicles.find(x => x.id === vehicleId);
+      if (!v) return;
+      const map = { spOil: 'oilSpec', spOilFilter: 'oilFilter', spPadF: 'brakePadFront', spPadR: 'brakePadRear',
+        spTireF: 'tireSizeFront', spTireR: 'tireSizeRear', spPsiF: 'tirePressureFront', spPsiR: 'tirePressureRear', spPlug: 'sparkPlug' };
+      const previous = cloneDeep(v.specs || {});
+      v.specs = v.specs || {};
+      Object.entries(map).forEach(([id, key]) => { v.specs[key] = document.getElementById(id).value.trim(); });
+      if (!(await persistVehicleJsonFields(v))) { v.specs = previous; return; }
+      closeModal();
+      renderAll();
+      showToast('Ficha técnica actualizada.');
+    }
+
+    function openAddTorqueModal(vehicleId) {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Agregar Torque</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleAddTorque(event, '${vehicleId}')" class="space-y-3">
+            <input id="tqPart" type="text" required placeholder="Componente (ej. Eje trasero)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+            <input id="tqVal" type="text" required placeholder="Valor (ej. 74 lb-ft / 100 Nm)" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Guardar Torque</button>
+          </form>
+        </div>
+      `);
+    }
+
+    async function handleAddTorque(e, vehicleId) {
+      e.preventDefault();
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      if (!v) return;
+      v.specs = v.specs || {};
+      v.specs.torques = v.specs.torques || [];
+      const previous = cloneDeep(v.specs.torques);
+      v.specs.torques.push({
+        part: document.getElementById('tqPart').value.trim(),
+        value: document.getElementById('tqVal').value.trim()
+      });
+      if (!(await persistVehicleJsonFields(v))) {
+        v.specs.torques = previous;
+        return;
+      }
+      closeModal();
+      renderAll();
+    }
+
+    async function deleteTorque(vehicleId, idx) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      if (!v || !v.specs?.torques?.[idx]) return;
+      if (!(await confirmDelete(`¿Eliminar el torque de "${v.specs.torques[idx].part}"?`))) return;
+      const previous = cloneDeep(v.specs.torques);
+      v.specs.torques.splice(idx, 1);
+      if (!(await persistVehicleJsonFields(v))) v.specs.torques = previous;
+      renderAll();
+    }
+
+    function openDocumentModal(vehicleId, docId = null) {
+      const doc = docId ? state.documents.find(d => d.id === docId) : null;
+      if (docId && !doc) return;
+      const names = DOC_TYPES.map(t => t.name);
+      if (doc && !names.includes(doc.name)) names.push(doc.name);
+      const cls = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      const lbl = 'block text-[11px] text-slate-400 mb-1';
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">${doc ? 'Editar / Renovar Documento' : 'Registrar Documento'}</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleSaveDocument(event, '${vehicleId}', ${doc ? `'${doc.id}'` : 'null'})" class="space-y-3">
+            <div>
+              <label for="docName" class="${lbl}">Documento</label>
+              <select id="docName" class="${cls}">
+                ${names.map(n => `<option value="${esc(n)}" ${doc && doc.name === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label for="docEntity" class="${lbl}">Entidad / Aseguradora</label>
+              <input id="docEntity" type="text" value="${esc(doc?.entity)}" placeholder="Ej. Sura" class="${cls}" />
+            </div>
+            <div>
+              <label for="docPolicy" class="${lbl}">Número de póliza / certificado (opcional)</label>
+              <input id="docPolicy" type="text" value="${esc(doc?.policyNumber)}" class="${cls}" />
+            </div>
+            <div>
+              <label for="docPhone" class="${lbl}">Teléfono para siniestros o asistencia (opcional)</label>
+              <input id="docPhone" type="tel" value="${esc(doc?.phone)}" placeholder="Ej. 01 8000 123 456" class="${cls}" />
+            </div>
+            <div>
+              <label for="docExpiry" class="${lbl}">Fecha de vencimiento</label>
+              <input id="docExpiry" type="date" required value="${esc(doc ? doc.expiryDate : todayISO())}" class="${cls}" />
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">${doc ? 'Guardar Cambios' : 'Guardar Documento'}</button>
+          </form>
+        </div>
+      `);
+    }
+
+    function showDocError(error) {
+      const msg = String(error?.message || '');
+      showToast(/phone/i.test(msg)
+        ? 'Falta crear la columna "phone" en Supabase. Ejecuta el SQL de teléfono de documentos y vuelve a intentar.'
+        : msg, 'error');
+    }
+
+    // Copia el teléfono del documento al portapapeles
+    async function copyDocPhone(docId) {
+      const doc = state.documents.find(d => d.id === docId);
+      if (!doc || !doc.phone) return;
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(doc.phone);
+        ok = true;
+      } catch (err) {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = doc.phone;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          ok = document.execCommand('copy');
+          ta.remove();
+        } catch (err2) { ok = false; }
+      }
+      showToast(ok ? `Teléfono copiado: ${doc.phone}` : 'No se pudo copiar. Mantén presionado el número para copiarlo.', ok ? 'success' : 'error');
+    }
+
+    async function handleSaveDocument(e, vehicleId, docId) {
+      e.preventDefault();
+      const data = {
+        name: document.getElementById('docName').value,
+        entity: document.getElementById('docEntity').value.trim(),
+        policyNumber: document.getElementById('docPolicy').value.trim(),
+        phone: document.getElementById('docPhone').value.trim(),
+        expiryDate: document.getElementById('docExpiry').value
+      };
+      const cloud = !isOfflineMode && sbClient && currentUser;
+
+      if (docId) {
+        const doc = state.documents.find(d => d.id === docId);
+        if (!doc) return;
+        if (cloud) {
+          const row = { name: data.name, entity: data.entity, policy_number: data.policyNumber, expiry_date: data.expiryDate };
+          // El teléfono solo se envía si se usa, para no fallar si aún falta la columna en Supabase
+          if (data.phone || doc.phone) row.phone = data.phone;
+          const { error } = await sbClient.from('documents').update(row).eq('id', docId);
+          if (error) { showDocError(error); return; }
+        }
+        Object.assign(doc, data);
+      } else {
+        const docObj = { vehicleId, ...data };
+        if (cloud) {
+          const payload = {
+            user_id: currentUser.id, vehicle_id: vehicleId, name: data.name, entity: data.entity,
+            policy_number: data.policyNumber, expiry_date: data.expiryDate
+          };
+          if (data.phone) payload.phone = data.phone;
+          const { data: row, error } = await sbClient.from('documents').insert(payload).select().single();
+          if (error) { showDocError(error); return; }
+          docObj.id = row.id;
+        } else {
+          docObj.id = 'doc-' + Date.now();
+        }
+        state.documents.push(docObj);
+      }
+      saveLocalBackup();
+      closeModal();
+      renderAll();
+      showToast(docId ? 'Documento actualizado.' : 'Documento guardado.');
+    }
+
+    async function deleteDocument(id) {
+      if (!(await confirmDelete('¿Eliminar este documento?'))) return;
+      if (!(await deleteCloudRow('documents', id))) return;
+      state.documents = state.documents.filter(d => d.id !== id);
+      saveLocalBackup();
+      renderAll();
+    }
+
+    function openServiceModal(vehicleId, taskIdx = null) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      const tasks = v?.manualSchedule || [];
+      const cats = [...new Set([...SERVICE_CATEGORIES, ...tasks.map(t => t.category)].filter(Boolean))];
+      const initialCat = taskIdx !== null && tasks[taskIdx] ? tasks[taskIdx].category : cats[0];
+      const field = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Registrar Mantenimiento</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleSaveService(event, '${vehicleId}')" class="space-y-3">
+            <div class="grid grid-cols-2 gap-2">
+              <input id="svDate" type="date" required value="${todayISO()}" class="${field}" />
+              <input id="svKm" type="number" required value="${v ? esc(v.odometer) : 0}" placeholder="Kilometraje" class="${field}" />
+            </div>
+            ${tasks.length ? `
+              <div>
+                <label class="block text-[11px] text-slate-400 mb-1">Tareas del plan que cubre este servicio</label>
+                <div class="max-h-40 overflow-y-auto space-y-1 p-2 rounded-xl bg-slate-950 border border-slate-800">
+                  ${tasks.map((t, i) => `
+                    <label class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer py-0.5">
+                      <input type="checkbox" name="svTask" value="${i}" ${i === taskIdx ? 'checked' : ''} onchange="syncServiceCategory('${vehicleId}')" class="mt-0.5 accent-amber-500" />
+                      <span>${esc(t.task)}</span>
+                    </label>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+            <select id="svCat" class="${field}">
+              ${cats.map(c => `<option value="${esc(c)}" ${c === initialCat ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+            </select>
+            <div class="grid grid-cols-2 gap-2">
+              <input id="svCost" type="number" value="0" placeholder="Costo ($)" class="${field}" />
+              <input id="svWorkshop" type="text" placeholder="Taller / Mecánico" class="${field}" />
+            </div>
+            <textarea id="svNotes" rows="2" placeholder="Repuestos usados y observaciones..." class="${field}"></textarea>
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Guardar Servicio</button>
+          </form>
+        </div>
+      `);
+    }
+
+    // Al marcar una tarea, la categoría del servicio se ajusta sola a la de esa tarea
+    function syncServiceCategory(vehicleId) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      const first = document.querySelector('input[name="svTask"]:checked');
+      const task = first && v?.manualSchedule?.[parseInt(first.value, 10)];
+      if (task) document.getElementById('svCat').value = task.category;
+    }
+
+    async function handleSaveService(e, vehicleId) {
+      e.preventDefault();
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      const sv = {
+        vehicleId,
+        category: document.getElementById('svCat').value,
+        date: document.getElementById('svDate').value,
+        kmDone: parseInt(document.getElementById('svKm').value, 10) || 0,
+        cost: parseFloat(document.getElementById('svCost').value) || 0,
+        workshop: document.getElementById('svWorkshop').value.trim(),
+        notes: document.getElementById('svNotes').value.trim(),
+        nextKm: null,
+        nextDate: null
+      };
+      const chosen = [...document.querySelectorAll('input[name="svTask"]:checked')].map(el => parseInt(el.value, 10));
+      const first = v?.manualSchedule?.[chosen[0]];
+      if (first) {
+        const ik = Number(first.intervalKm) || 0;
+        const im = Number(first.intervalMonths) || 0;
+        if (ik) sv.nextKm = sv.kmDone + ik;
+        if (im && sv.date) sv.nextDate = addMonthsISO(sv.date, im);
+      }
+
+      if (!isOfflineMode && sbClient && currentUser) {
+        const { data, error } = await sbClient.from('maintenances').insert({
+          user_id: currentUser.id,
+          vehicle_id: sv.vehicleId,
+          category: sv.category,
+          date: sv.date,
+          km_done: sv.kmDone,
+          next_km: sv.nextKm,
+          next_date: sv.nextDate,
+          cost: sv.cost,
+          workshop: sv.workshop,
+          notes: sv.notes
+        }).select().single();
+        if (error) {
+          showToast(error.message, 'error');
+          return;
+        }
+        sv.id = data.id;
+      } else {
+        sv.id = 'srv-' + Date.now();
+      }
+      state.maintenances.unshift(sv);
+
+      // Marca las tareas cubiertas como hechas (sin pisar un servicio más reciente)
+      let planWarning = false;
+      if (v && chosen.length) {
+        const snapshot = cloneDeep(v.manualSchedule || []);
+        chosen.forEach(i => {
+          const t = v.manualSchedule[i];
+          if (t && (!t.lastDate || sv.date >= t.lastDate)) {
+            t.lastKm = sv.kmDone;
+            t.lastDate = sv.date;
+          }
+        });
+        if (!(await persistVehicleJsonFields(v))) {
+          v.manualSchedule = snapshot;
+          planWarning = true;
+        }
+      }
+      saveLocalBackup();
+      closeModal();
+      renderAll();
+      showToast(planWarning ? 'Servicio guardado, pero no se pudo actualizar el plan.' : 'Servicio registrado.', planWarning ? 'error' : 'success');
+    }
+
+    function openEditServiceModal(id) {
+      const sv = state.maintenances.find(m => m.id === id);
+      if (!sv) return;
+      const v = state.vehicles.find(x => x.id === sv.vehicleId);
+      const cats = [...new Set([...SERVICE_CATEGORIES, ...(v?.manualSchedule || []).map(t => t.category), sv.category].filter(Boolean))];
+      const cls = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      const lbl = 'block text-[11px] text-slate-400 mb-1';
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Editar Servicio</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleUpdateService(event, '${id}')" class="space-y-3">
+            <div>
+              <label for="esCat" class="${lbl}">Categoría</label>
+              <select id="esCat" class="${cls}">
+                ${cats.map(c => `<option value="${esc(c)}" ${c === sv.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="esDate" class="${lbl}">Fecha</label>
+                <input id="esDate" type="date" required value="${esc(sv.date)}" class="${cls}" />
+              </div>
+              <div>
+                <label for="esKm" class="${lbl}">Kilometraje</label>
+                <input id="esKm" type="number" min="0" required value="${esc(sv.kmDone)}" class="${cls}" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="esCost" class="${lbl}">Costo ($)</label>
+                <input id="esCost" type="number" min="0" value="${esc(sv.cost)}" class="${cls}" />
+              </div>
+              <div>
+                <label for="esWorkshop" class="${lbl}">Taller / Mecánico</label>
+                <input id="esWorkshop" type="text" value="${esc(sv.workshop)}" class="${cls}" />
+              </div>
+            </div>
+            <div>
+              <label for="esNotes" class="${lbl}">Notas</label>
+              <textarea id="esNotes" rows="2" class="${cls}">${esc(sv.notes)}</textarea>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Guardar Cambios</button>
+          </form>
+        </div>
+      `);
+    }
+
+    async function handleUpdateService(e, id) {
+      e.preventDefault();
+      const sv = state.maintenances.find(m => m.id === id);
+      if (!sv) return;
+      const old = { kmDone: sv.kmDone, date: sv.date };
+      const data = {
+        category: document.getElementById('esCat').value,
+        date: document.getElementById('esDate').value,
+        kmDone: parseInt(document.getElementById('esKm').value, 10) || 0,
+        cost: parseFloat(document.getElementById('esCost').value) || 0,
+        workshop: document.getElementById('esWorkshop').value.trim(),
+        notes: document.getElementById('esNotes').value.trim()
+      };
+
+      // Las tareas del plan que se reiniciaron con este servicio siguen la nueva fecha y km
+      const v = state.vehicles.find(x => x.id === sv.vehicleId);
+      const linked = (v?.manualSchedule || []).filter(t => t.lastKm === old.kmDone && t.lastDate === old.date);
+      if (linked.length) {
+        const ik = Number(linked[0].intervalKm) || 0;
+        const im = Number(linked[0].intervalMonths) || 0;
+        data.nextKm = ik ? data.kmDone + ik : null;
+        data.nextDate = im && data.date ? addMonthsISO(data.date, im) : null;
+      }
+
+      if (!isOfflineMode && sbClient && currentUser) {
+        const row = { category: data.category, date: data.date, km_done: data.kmDone, cost: data.cost, workshop: data.workshop, notes: data.notes };
+        if ('nextKm' in data) { row.next_km = data.nextKm; row.next_date = data.nextDate; }
+        const { error } = await sbClient.from('maintenances').update(row).eq('id', id);
+        if (error) { showToast(error.message, 'error'); return; }
+      }
+      Object.assign(sv, data);
+
+      let planWarning = false;
+      if (linked.length) {
+        const snapshot = cloneDeep(v.manualSchedule);
+        linked.forEach(t => { t.lastKm = data.kmDone; t.lastDate = data.date; });
+        if (!(await persistVehicleJsonFields(v))) { v.manualSchedule = snapshot; planWarning = true; }
+      }
+      state.maintenances.sort((a, b) => String(b.date).localeCompare(String(a.date)));
+      saveLocalBackup();
+      closeModal();
+      renderAll();
+      showToast(planWarning ? 'Servicio actualizado, pero no se pudo actualizar el plan.' : 'Servicio actualizado.', planWarning ? 'error' : 'success');
+    }
+
+    async function deleteService(id) {
+      const sv = state.maintenances.find(m => m.id === id);
+      if (!sv) return;
+      if (!(await confirmDelete('¿Eliminar este servicio del historial?'))) return;
+      if (!(await deleteCloudRow('maintenances', id))) return;
+      state.maintenances = state.maintenances.filter(m => m.id !== id);
+
+      // Si una tarea del plan estaba marcada con este servicio, se recalcula con el historial restante
+      const v = state.vehicles.find(x => x.id === sv.vehicleId);
+      if (v && v.manualSchedule) {
+        const previous = cloneDeep(v.manualSchedule);
+        let changed = false;
+        v.manualSchedule.forEach(t => {
+          if (t.lastKm === sv.kmDone && t.lastDate === sv.date) {
+            const rest = state.maintenances
+              .filter(m => m.vehicleId === v.id && m.category === t.category)
+              .sort((a, b) => String(b.date).localeCompare(String(a.date)) || Number(b.kmDone) - Number(a.kmDone));
+            t.lastKm = rest.length ? rest[0].kmDone : null;
+            t.lastDate = rest.length ? rest[0].date : null;
+            changed = true;
+          }
+        });
+        if (changed && !(await persistVehicleJsonFields(v))) v.manualSchedule = previous;
+      }
+      saveLocalBackup();
+      renderAll();
+    }
+
+    function openIssueModal(vehicleId) {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Reportar Novedad Mecánica</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <form onsubmit="handleSaveIssue(event, '${vehicleId}')" class="space-y-3">
+            <div>
+              <label for="isDesc" class="block text-[11px] text-slate-400 mb-1">Descripción de la novedad</label>
+              <textarea id="isDesc" rows="3" required placeholder="Describe el ruido, fuga o ajuste pendiente..." class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white"></textarea>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label for="isCrit" class="block text-[11px] text-slate-400 mb-1">Criticidad</label>
+                <select id="isCrit" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white">
+                  <option value="alta">Alta</option>
+                  <option value="media" selected>Media</option>
+                  <option value="baja">Baja</option>
+                </select>
+              </div>
+              <div>
+                <label for="isDate" class="block text-[11px] text-slate-400 mb-1">Fecha del reporte</label>
+                <input id="isDate" type="date" required value="${todayISO()}" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+              </div>
+            </div>
+            <button type="submit" class="w-full py-3 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs">Guardar Novedad</button>
+          </form>
+        </div>
+      `);
+    }
+
+    async function handleSaveIssue(e, vehicleId) {
+      e.preventDefault();
+      const item = {
+        vehicleId,
+        date: document.getElementById('isDate').value,
+        description: document.getElementById('isDesc').value.trim(),
+        criticality: document.getElementById('isCrit').value,
+        reported: true,
+        resolved: false,
+        resolvedDate: ''
+      };
+
+      if (!isOfflineMode && sbClient && currentUser) {
+        const { data, error } = await sbClient.from('mechanical_issues').insert({
+          user_id: currentUser.id,
+          vehicle_id: item.vehicleId,
+          date: item.date,
+          description: item.description,
+          criticality: item.criticality,
+          reported: true,
+          resolved: false,
+          resolved_date: null
+        }).select().single();
+        if (error) {
+          showToast(error.message, 'error');
+          return;
+        }
+        item.id = data.id;
+      } else {
+        item.id = 'iss-' + Date.now();
+      }
+      state.issues.unshift(item);
+      saveLocalBackup();
+      closeModal();
+      renderAll();
+      showToast('Novedad agregada.');
+    }
+
+    async function toggleIssueResolved(id) {
+      const item = state.issues.find(i => i.id === id);
+      if (!item) return;
+      const previousDate = item.resolvedDate;
+      item.resolved = !item.resolved;
+      item.resolvedDate = item.resolved ? todayISO() : '';
+
+      if (!isOfflineMode && sbClient && currentUser) {
+        const { error } = await sbClient.from('mechanical_issues').update({
+          resolved: item.resolved,
+          resolved_date: item.resolved ? item.resolvedDate : null
+        }).eq('id', item.id);
+        if (error) {
+          item.resolved = !item.resolved;
+          item.resolvedDate = previousDate;
+          showToast('No se pudo guardar: ' + error.message, 'error');
+        }
+      } else {
+        saveLocalBackup();
+      }
+      renderAll();
+    }
+
+    async function deleteIssue(id) {
+      if (!(await confirmDelete('¿Eliminar esta novedad?'))) return;
+      if (!(await deleteCloudRow('mechanical_issues', id))) return;
+      state.issues = state.issues.filter(i => i.id !== id);
+      saveLocalBackup();
+      renderAll();
+    }
+
+    function shareIssuesToWorkshop(vehicleId) {
+      const v = state.vehicles.find(item => item.id === vehicleId);
+      const pending = state.issues.filter(i => i.vehicleId === vehicleId && !i.resolved);
+      if (!v || pending.length === 0) {
+        showToast('No hay novedades pendientes para enviar al taller.');
+        return;
+      }
+      const lines = pending.map((p, i) => `${i + 1}. [${p.criticality.toUpperCase()}] ${p.description}`).join('\n');
+      const text = `Hola, comparto lista de revisión para ${v.brand} ${v.model} (${v.plate} - ${formatNumber(v.odometer)} km):\n\n${lines}`;
+      const url = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      window.open(url, '_blank');
+    }
+
+    // Nombre y teléfono: en la nube van en los datos del usuario de Supabase (sin tablas nuevas);
+    // en Modo Local, en el navegador.
+    function loadProfile() {
+      if (isOfflineMode) {
+        try { profile = { name: '', phone: '', ...JSON.parse(safeStore.get('mg_profile') || '{}') }; }
+        catch (e) { profile = { name: '', phone: '' }; }
+      } else {
+        const meta = currentUser?.user_metadata || {};
+        profile = { name: meta.full_name || '', phone: meta.phone || '' };
+      }
+      refreshUserLabel();
+    }
+
+    function refreshUserLabel() {
+      const el = document.getElementById('userEmailLabel');
+      if (el && currentUser) el.textContent = profile.name || currentUser.email || 'Usuario Conectado';
+    }
+
+    async function handleSaveProfile(e) {
+      e.preventDefault();
+      const name = document.getElementById('pfName').value.trim();
+      const phone = document.getElementById('pfPhone').value.trim();
+      if (isOfflineMode || !sbClient) {
+        safeStore.set('mg_profile', JSON.stringify({ name, phone }));
+      } else {
+        const { data, error } = await sbClient.auth.updateUser({ data: { full_name: name, phone } });
+        if (error) { showToast('No se pudo guardar: ' + error.message, 'error'); return; }
+        if (data?.user) currentUser = data.user;
+      }
+      profile = { name, phone };
+      refreshUserLabel();
+      showToast('Datos del usuario guardados.');
+    }
+
+    // ===================== HOJA DE VIDA (PDF) =====================
+    function fmtDate(iso) {
+      if (!iso) return '—';
+      const [y, m, d] = String(iso).split('-');
+      return y && m && d ? `${d}/${m}/${y}` : esc(iso);
+    }
+
+    function canShareFiles() {
+      try {
+        return typeof navigator.canShare === 'function' &&
+          navigator.canShare({ files: [new File(['x'], 'x.html', { type: 'text/html' })] });
+      } catch (e) { return false; }
+    }
+
+    function openPdfModal(vehicleId) {
+      const v = state.vehicles.find(x => x.id === vehicleId);
+      if (!v) return;
+      const opt = (id, label, checked, hint = '') => `
+        <label class="flex items-start gap-2 text-xs text-slate-200 cursor-pointer py-1">
+          <input type="checkbox" id="${id}" ${checked ? 'checked' : ''} class="mt-0.5 accent-amber-500" />
+          <span>${label}${hint ? `<span class="block text-[10px] text-slate-500">${hint}</span>` : ''}</span>
+        </label>`;
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Hoja de vida</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <p class="text-xs text-slate-400">${esc(v.brand)} ${esc(v.model)} (${esc(v.plate)}). Elige qué incluir:</p>
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3 space-y-0.5">
+            ${opt('pdfSpecs', 'Ficha técnica y torques', true)}
+            ${opt('pdfDocs', 'Documentos y vencimientos', true, 'Incluye los teléfonos de siniestros')}
+            ${opt('pdfPlan', 'Plan de mantenimiento', true)}
+            ${opt('pdfServices', 'Historial de servicios', true)}
+            ${opt('pdfAcc', 'Accesorios', true)}
+            ${opt('pdfCosts', 'Mostrar costos (servicios y accesorios)', true, 'Desmárcalo si se lo entregas al mecánico')}
+            ${opt('pdfIssues', 'Novedades mecánicas', true)}
+            ${opt('pdfOwner', 'Datos del propietario', !!profile.name, 'Nombre y correo de Configuración')}
+          </div>
+          <div class="space-y-2">
+            <button onclick="exportSheet('${vehicleId}', 'html')" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">⬇ Descargar archivo (HTML)</button>
+            ${canShareFiles() ? `<button onclick="exportSheet('${vehicleId}', 'share')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">Compartir (WhatsApp, correo...)</button>` : ''}
+            <button onclick="exportSheet('${vehicleId}', 'print')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs">🖨 Imprimir o guardar como PDF (computador)</button>
+          </div>
+          <p class="text-[11px] text-slate-500">El archivo HTML se abre en cualquier navegador, también en el celular, sin instalar nada.</p>
+        </div>
+      `);
+    }
+
+    function buildVehicleSheetHtml(v, o) {
+      const section = (title, body) => `<h2>${title}</h2>${body}`;
+      const table = (heads, rows, emptyMsg) => rows.length
+        ? `<div class="pv-scroll"><table><thead><tr>${heads.map(h => `<th${h.r ? ' class="pv-r"' : ''}>${h.t}</th>`).join('')}</tr></thead><tbody>${rows.map(r => { let i = 0; return r.replace(/<td/g, () => { const h = heads[i++]; return `<td data-label="${h ? h.t : ''}"`; }); }).join('')}</tbody></table></div>`
+        : `<p class="pv-empty">${emptyMsg}</p>`;
+      const kv = (k, val) => `<div><div class="pv-k">${k}</div><div class="pv-v">${val ? esc(val) : '—'}</div></div>`;
+      const stateLabel = { overdue: 'VENCIDO', soon: 'Próximo', ok: 'Al día', unknown: 'Sin registro' };
+
+      let html = `
+        <div class="pv-head">
+          <div>
+            <h1>Hoja de vida del vehículo</h1>
+            <div class="pv-sub">${esc(v.brand)} ${esc(v.model)} • Generada el ${fmtDate(todayISO())} • Mi Garaje PRO</div>
+          </div>
+          <div class="pv-plate">${esc(v.plate)}</div>
+        </div>`;
+
+      html += section('Datos del vehículo', `<div class="pv-grid">
+        ${kv('Marca', v.brand)}${kv('Modelo', v.model)}${kv('Año', String(v.year || ''))}
+        ${kv('Tipo', v.type === 'moto' ? 'Motocicleta' : 'Automóvil / SUV')}${kv('Color / alias', v.color)}${kv('Kilometraje actual', formatNumber(v.odometer) + ' km')}
+      </div>`);
+
+      if (o.owner && (profile.name || (!isOfflineMode && currentUser?.email))) {
+        html += section('Propietario', `<div class="pv-grid two">
+          ${kv('Nombre', profile.name)}${kv('Correo', isOfflineMode ? '' : currentUser?.email)}
+        </div>`);
+      }
+
+      if (o.specs) {
+        const sp = v.specs || {};
+        const tires = (size, psi) => [size, psi].filter(Boolean).join(' • ');
+        const torques = (sp.torques || []).map(t => `<tr><td>${esc(t.part)}</td><td class="pv-r"><strong>${esc(t.value)}</strong></td></tr>`);
+        html += section('Ficha técnica', `
+          <div class="pv-grid two">
+            ${kv('Aceite recomendado', sp.oilSpec)}${kv('Filtro de aceite', sp.oilFilter)}
+            ${kv('Llanta delantera (medida • presión)', tires(sp.tireSizeFront, sp.tirePressureFront))}${kv('Llanta trasera (medida • presión)', tires(sp.tireSizeRear, sp.tirePressureRear))}
+            ${kv('Ref. pastas de freno delanteras', sp.brakePadFront)}${kv('Ref. pastas de freno traseras', sp.brakePadRear)}
+            ${kv('Bujía(s)', sp.sparkPlug)}
+          </div>
+          <div style="margin-top:8px">${table([{ t: 'Torque crítico' }, { t: 'Valor', r: true }], torques, 'Sin torques registrados.')}</div>`);
+      }
+
+      if (o.docs) {
+        const rows = currentDocs(v.id).sort((a, b) => a.days - b.days).map(({ doc: d, days }) => {
+          const st = days < 0 ? `<span class="pv-bad">Vencido hace ${-days} d</span>` : days === 0 ? '<span class="pv-bad">Vence hoy</span>' : `Vigente (${days} d)`;
+          return `<tr><td><strong>${esc(d.name)}</strong></td><td>${esc(d.entity)}</td><td>${esc(d.policyNumber)}</td><td>${fmtDate(d.expiryDate)}</td><td>${st}</td><td>${esc(d.phone)}</td></tr>`;
+        });
+        html += section('Documentos y vencimientos', table(
+          [{ t: 'Documento' }, { t: 'Entidad' }, { t: 'N° póliza' }, { t: 'Vence' }, { t: 'Estado' }, { t: 'Tel. siniestros' }],
+          rows, 'Sin documentos registrados.'));
+      }
+
+      if (o.plan) {
+        const rows = (v.manualSchedule || []).map(t => {
+          const st = getTaskStatus(v, t);
+          const interval = [Number(t.intervalKm) ? `${formatNumber(t.intervalKm)} km` : '', Number(t.intervalMonths) ? `${t.intervalMonths} meses` : ''].filter(Boolean).join(' / ') || '—';
+          const last = st.lastKm !== null || st.lastDate ? [st.lastKm !== null ? formatNumber(st.lastKm) + ' km' : '', st.lastDate ? fmtDate(st.lastDate) : ''].filter(Boolean).join(' • ') : '—';
+          const next = st.nextKm !== null || st.nextDate ? [st.nextKm !== null ? formatNumber(st.nextKm) + ' km' : '', st.nextDate ? fmtDate(st.nextDate) : ''].filter(Boolean).join(' o ') : '—';
+          const label = st.state === 'overdue' ? `<span class="pv-bad">${stateLabel.overdue}</span>` : stateLabel[st.state];
+          return `<tr><td>${esc(t.task)}</td><td>${interval}</td><td>${last}</td><td>${next}</td><td><span>${label}${st.state === 'unknown' ? '' : '<br><span class="pv-sub">' + describeTaskStatus(st) + '</span>'}</span></td></tr>`;
+        });
+        html += section('Plan de mantenimiento', table(
+          [{ t: 'Tarea' }, { t: 'Cada' }, { t: 'Último servicio' }, { t: 'Próximo' }, { t: 'Estado' }], rows, 'Sin tareas en el plan.'));
+      }
+
+      if (o.services) {
+        const list = state.maintenances.filter(m => m.vehicleId === v.id)
+          .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+        const rows = list.map(m => `<tr><td>${fmtDate(m.date)}</td><td class="pv-r">${formatNumber(m.kmDone)} km</td><td>${esc(m.category)}</td><td>${esc(m.workshop)}</td>${o.costs ? `<td class="pv-r">${formatCurrency(m.cost)}</td>` : ''}<td>${esc(m.notes)}</td></tr>`);
+        const heads = [{ t: 'Fecha' }, { t: 'Kilometraje', r: true }, { t: 'Servicio' }, { t: 'Taller' }, ...(o.costs ? [{ t: 'Costo', r: true }] : []), { t: 'Notas' }];
+        const total = list.reduce((a, m) => a + Number(m.cost || 0), 0);
+        html += section(`Historial de servicios (${list.length})`, table(heads, rows, 'Sin servicios registrados.')
+          + (o.costs && list.length ? `<div class="pv-total">Total invertido en mantenimiento: ${formatCurrency(total)}</div>` : ''));
+      }
+
+      if (o.acc) {
+        const list = state.accessories.filter(a => a.vehicleId === v.id);
+        const rows = list.map(a => `<tr><td>${esc(a.name)}</td><td>${esc(a.brand)}</td>${o.costs ? `<td class="pv-r">${formatCurrency(a.purchaseValue)}</td>` : ''}</tr>`);
+        const heads = [{ t: 'Accesorio' }, { t: 'Marca' }, ...(o.costs ? [{ t: 'Valor de compra', r: true }] : [])];
+        const total = list.reduce((sum, a) => sum + (Number(a.purchaseValue) || 0), 0);
+        html += section('Accesorios', table(heads, rows, 'Sin accesorios registrados.')
+          + (o.costs && list.length ? `<div class="pv-total">Total en accesorios: ${formatCurrency(total)}</div>` : ''));
+      }
+      if (o.issues) {
+        const crit = { alta: 0, media: 1, baja: 2 };
+        const list = state.issues.filter(i => i.vehicleId === v.id)
+          .sort((a, b) => (a.resolved - b.resolved) || ((crit[a.criticality] ?? 1) - (crit[b.criticality] ?? 1)));
+        const rows = list.map(i => `<tr><td>${fmtDate(i.date)}</td><td>${esc(i.description)}</td><td>${esc(String(i.criticality || '').toUpperCase())}</td><td>${i.resolved ? 'Resuelta' + (i.resolvedDate ? ' ' + fmtDate(i.resolvedDate) : '') : '<span class="pv-bad">ABIERTA</span>'}</td></tr>`);
+        html += section('Novedades mecánicas', table(
+          [{ t: 'Reporte' }, { t: 'Descripción' }, { t: 'Criticidad' }, { t: 'Estado' }], rows, 'Sin novedades registradas.'));
+      }
+
+      html += `<div class="pv-foot">Documento generado por Mi Garaje PRO el ${fmtDate(todayISO())}. La información corresponde a los datos registrados por el propietario.</div>`;
+      return html;
+    }
+
+    // Hoja independiente: un solo archivo que se abre en cualquier navegador
+    const SHEET_STANDALONE_CSS = `
+      *{box-sizing:border-box}
+      body{margin:0;background:#f3f4f6;color:#111;font-family:system-ui,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;font-size:14px;line-height:1.45}
+      .bar{position:sticky;top:0;z-index:5;background:#111;color:#fff;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px}
+      .bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+      .bar button{flex-shrink:0;background:#f59e0b;color:#111;border:0;border-radius:8px;padding:8px 12px;font-weight:700;font-size:13px}
+      #printArea{max-width:860px;margin:0 auto;background:#fff;padding:18px 16px 28px}
+      #printArea h1{font-size:22px;margin:0}
+      #printArea h2{font-size:14px;margin:22px 0 6px;padding-bottom:4px;border-bottom:2px solid #111;text-transform:uppercase;letter-spacing:.04em}
+      .pv-head{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;flex-wrap:wrap;border-bottom:3px solid #111;padding-bottom:10px}
+      .pv-sub{color:#555;font-size:12px}
+      .pv-plate{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:24px;font-weight:800;border:2px solid #111;border-radius:6px;padding:2px 10px}
+      .pv-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px 16px}
+      .pv-grid.two{grid-template-columns:1fr 1fr}
+      @media (max-width:600px){.pv-grid{grid-template-columns:1fr 1fr}}
+      .pv-k{color:#666;font-size:10.5px;text-transform:uppercase;letter-spacing:.03em}
+      .pv-v{font-weight:600;word-break:break-word}
+      .pv-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+      table{width:100%;border-collapse:collapse;min-width:520px}
+      th{text-align:left;font-size:11px;text-transform:uppercase;color:#444;border-bottom:1px solid #111;padding:5px 6px;white-space:nowrap}
+      td{border-bottom:1px solid #ddd;padding:6px;vertical-align:top;word-break:break-word}
+      .pv-r{text-align:right;white-space:nowrap}
+      .pv-bad{font-weight:800;color:#b91c1c}
+      .pv-total{text-align:right;font-weight:800;margin-top:6px}
+      .pv-empty{color:#777;font-style:italic}
+      .pv-foot{margin-top:22px;padding-top:8px;border-top:1px solid #999;color:#666;font-size:11px}
+      @media screen and (max-width:600px){
+        .pv-scroll{overflow:visible}
+        table{min-width:0}
+        thead{display:none}
+        table,tbody,tr,td{display:block;width:100%}
+        tr{border:1px solid #d1d5db;border-radius:8px;margin:0 0 8px;padding:6px 10px;background:#fafafa}
+        td{border:0;padding:3px 0;display:flex;gap:10px;justify-content:space-between;text-align:right}
+        td:empty{display:none}
+        td::before{content:attr(data-label);flex-shrink:0;max-width:42%;text-align:left;font-weight:700;font-size:10.5px;text-transform:uppercase;letter-spacing:.03em;color:#666;padding-top:1px}
+      }
+      @media print{
+        @page{size:A4;margin:14mm 12mm}
+        body{background:#fff;font-size:10.5px}
+        .bar{display:none}
+        #printArea{max-width:none;padding:0}
+        #printArea h1{font-size:20px}
+        table{min-width:0}
+        tr{break-inside:avoid}
+        thead{display:table-header-group}
+        .pv-bad{color:#111}
+      }`;
+
+    function buildStandaloneSheet(v, opts) {
+      const title = `Hoja de vida ${v.brand} ${v.model} ${v.plate}`;
+      return `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${SHEET_STANDALONE_CSS}</style></head><body><div class="bar"><span>${esc(title)}</span><button onclick="window.print()">Imprimir / PDF</button></div><div id="printArea">${buildVehicleSheetHtml(v, opts)}</div></body></html>`;
+    }
+
+    // Nombre de archivo seguro: solo letras, números, espacios, punto, guion y guion bajo
+    function sheetFileName(v) {
+      return `Hoja de vida ${v.brand} ${v.model} ${v.plate} ${todayISO()}`
+        .replace(/[^\p{L}\p{N} ._-]/gu, '').replace(/\s+/g, ' ').trim();
+    }
+
+    function readSheetOptions() {
+      const on = id => !!document.getElementById(id)?.checked;
+      return { specs: on('pdfSpecs'), docs: on('pdfDocs'), plan: on('pdfPlan'), services: on('pdfServices'),
+        acc: on('pdfAcc'), costs: on('pdfCosts'), issues: on('pdfIssues'), owner: on('pdfOwner') };
+    }
+
+    async function exportSheet(vehicleId, mode) {
+      const v = state.vehicles.find(x => x.id === vehicleId);
+      if (!v) return;
+      const opts = readSheetOptions();
+
+      if (mode === 'print') {
+        const area = document.getElementById('printArea');
+        area.innerHTML = buildVehicleSheetHtml(v, opts);
+        closeModal();
+        const oldTitle = document.title;
+        document.title = sheetFileName(v);
+        const cleanup = () => {
+          document.title = oldTitle;
+          area.innerHTML = '';
+          window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        setTimeout(() => window.print(), 150);
+        return;
+      }
+
+      const name = sheetFileName(v) + '.html';
+      const blob = new Blob([buildStandaloneSheet(v, opts)], { type: 'text/html;charset=utf-8' });
+
+      if (mode === 'share') {
+        try {
+          const file = new File([blob], name, { type: 'text/html' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: name });
+            closeModal();
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return; // la persona cerró el menú de compartir
+        }
+        showToast('Este navegador no permite compartir el archivo; se descargará.', 'error');
+      }
+
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      closeModal();
+      showToast(`Descargado: ${name}. Búscalo en Descargas y ábrelo con Chrome.`);
+    }
+
+    function openOptionsModal() {
+      const catalog = state.catalog.length ? state.catalog : FALLBACK_CATALOG;
+      const cls = 'w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-800 text-xs text-white';
+      const lbl = 'block text-[11px] text-slate-400 mb-1';
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Opciones y Catálogo Maestro</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+
+          <form onsubmit="handleSaveProfile(event)" class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+            <div class="text-xs font-bold text-amber-400">Datos del usuario</div>
+            <div>
+              <label for="pfName" class="${lbl}">Nombre</label>
+              <input id="pfName" type="text" value="${esc(profile.name)}" placeholder="Tu nombre" class="${cls}" />
+            </div>
+            <div>
+              <label for="pfEmail" class="${lbl}">Correo</label>
+              <input id="pfEmail" type="email" value="${isOfflineMode ? '' : esc(currentUser?.email)}" readonly placeholder="Sin cuenta (Modo Local)" class="${cls} opacity-70" />
+            </div>
+            <div>
+              <label for="pfPhone" class="${lbl}">Teléfono</label>
+              <input id="pfPhone" type="tel" value="${esc(profile.phone)}" placeholder="Ej. 300 123 4567" class="${cls}" />
+            </div>
+            <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Guardar mis datos</button>
+          </form>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-amber-400">Modelos en Catálogo Maestro (${catalog.length})</div>
+            <div class="max-h-40 overflow-y-auto space-y-1 text-xs text-slate-300">
+              ${catalog.map(c => `<div class="py-1 border-b border-slate-900 flex justify-between"><span>${esc(c.brand)} ${esc(c.model)}</span><span class="text-slate-500 uppercase text-[10px]">${esc(c.type)}</span></div>`).join('')}
+            </div>
+          </div>
+
+          <button onclick="handleSignOut(); closeModal();"
+                  class="w-full py-3 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 font-bold text-xs">
+            Cerrar Sesión
+          </button>
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // 8. ARRANQUE AUTOMÁTICO AL CARGAR LA PÁGINA
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      migrateOldBackup();
+      const ready = initSupabaseClient();
+      if (ready && sbClient) {
+        try {
+          const { data } = await sbClient.auth.getSession();
+          if (data?.session?.user) {
+            currentUser = data.session.user;
+            isOfflineMode = false;
+            await bootstrapCloudApp();
+            return;
+          }
+        } catch (err) {
+          console.warn('No se pudo restaurar sesión:', err);
+        }
+      }
+    });
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    }
+  </script>
+</body>
+</html>
