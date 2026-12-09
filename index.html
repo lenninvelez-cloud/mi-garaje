@@ -223,6 +223,8 @@
     <div id="modalContent" class="w-full sm:max-w-lg bg-slate-900 border border-slate-800 rounded-t-3xl sm:rounded-3xl p-5 max-h-[90vh] overflow-y-auto shadow-2xl"></div>
   </div>
 
+  <div id="catAdminOverlay" class="hidden fixed inset-0 z-[55] bg-slate-950 overflow-y-auto"></div>
+
   <div id="confirmBackdrop" class="hidden fixed inset-0 z-[60] bg-black/80 flex items-center justify-center p-4">
     <div class="w-full max-w-sm bg-slate-900 border border-slate-800 rounded-3xl p-5 space-y-4 shadow-2xl">
       <p id="confirmMessage" class="text-sm text-white break-words"></p>
@@ -3196,6 +3198,7 @@
 
           <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2">
             <div class="text-xs font-bold text-amber-400">Modelos en Catálogo Maestro (${catalog.length})</div>
+            ${isCatalogAdmin() ? `<button onclick="openCatalogAdmin()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">🛠 Administrar catálogo</button>` : ''}
             <div class="max-h-40 overflow-y-auto space-y-1 text-xs text-slate-300">
               ${catalog.map(c => `<div class="py-1 border-b border-slate-900 flex justify-between"><span>${esc(c.brand)} ${esc(c.model)}</span><span class="text-slate-500 uppercase text-[10px]">${esc(c.type)}</span></div>`).join('')}
             </div>
@@ -3215,6 +3218,444 @@
           </button>
         </div>
       `);
+    }
+
+    // =========================================================================
+    // 7b. ADMINISTRADOR DEL CATÁLOGO (solo para el administrador)
+    // =========================================================================
+    const CAT_ADMIN_EMAIL = 'lenninvelez@gmail.com';
+    const CAT_SPEC_FIELDS = [
+      { key: 'oilSpec', label: 'Aceite recomendado y capacidad', code: 'aceite', wide: true },
+      { key: 'oilFilter', label: 'Filtro de aceite', code: 'filtro_aceite' },
+      { key: 'sparkPlug', label: 'Bujía', code: 'bujia' },
+      { key: 'brakePadFront', label: 'Pastillas delanteras', code: 'pastillas_del' },
+      { key: 'brakePadRear', label: 'Pastillas traseras', code: 'pastillas_tras' },
+      { key: 'tireSizeFront', label: 'Llanta delantera', code: 'llanta_del' },
+      { key: 'tireSizeRear', label: 'Llanta trasera', code: 'llanta_tras' },
+      { key: 'tirePressureFront', label: 'Presión delantera', code: 'presion_del' },
+      { key: 'tirePressureRear', label: 'Presión trasera', code: 'presion_tras' }
+    ];
+    const CAT_ACTIONS = [['R', 'Reemplazar'], ['I', 'Inspeccionar'], ['L', 'Lubricar o limpiar'], ['A', 'Ajustar']];
+    const CAT_CSV_HEADER = ['marca', 'modelo', 'tipo', 'fila', 'nombre', 'valor', 'km', 'meses', 'accion', 'categoria', 'notas'];
+    let catAdmin = { rows: [], selId: null, draft: null, filter: '', dirty: false, plan: null };
+
+    function isCatalogAdmin() {
+      return !isOfflineMode && !!currentUser && String(currentUser.email || '').toLowerCase() === CAT_ADMIN_EMAIL;
+    }
+    function catNorm(s) { return String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim().replace(/\s+/g, ' '); }
+    function catKey(s) { return catNorm(s).replace(/[^a-z0-9]/g, ''); }
+    function catSlugId(brand, model) {
+      const b = catNorm(brand).replace(/[^a-z0-9]+/g, '');
+      const m = catNorm(model).replace(/\s*\((\d{4})\)\s*$/, '-$1').replace(/[^a-z0-9-]+/g, '');
+      return `tpl-${b}-${m}`;
+    }
+    function catRowFromDb(r) {
+      return { id: r.id, type: r.type, brand: r.brand || '', model: r.model || '', specs: r.specs || {}, manualSchedule: r.manual_schedule || [], isActive: r.is_active !== false };
+    }
+    function catActionLetter(txt) {
+      const k = catKey(txt);
+      if (!k) return 'R';
+      const hit = CAT_ACTIONS.find(([l, w]) => catKey(l) === k || catKey(w) === k || catKey(w).startsWith(k));
+      return hit ? hit[0] : null;
+    }
+    function catCategory(txt) {
+      const k = catKey(txt);
+      if (!k) return 'Otro';
+      return SERVICE_CATEGORIES.find(c => catKey(c) === k) || null;
+    }
+
+    // ---------- CSV ----------
+    function parseCsv(text) {
+      text = String(text).replace(/^﻿/, '');
+      const first = (text.split(/\r?\n/).find(l => l.trim() && !l.trim().startsWith('#')) || '');
+      const cnt = ch => first.split(ch).length - 1;
+      const delim = [';', ',', '\t'].sort((a, b) => cnt(b) - cnt(a))[0];
+      const rows = []; let row = [], cell = '', q = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (q) {
+          if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; }
+          else cell += c;
+        } else if (c === '"') q = true;
+        else if (c === delim) { row.push(cell); cell = ''; }
+        else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+        else cell += c;
+      }
+      if (cell !== '' || row.length) { row.push(cell); rows.push(row); }
+      return rows;
+    }
+    function csvCell(v, d) { const s = String(v ?? ''); return (s.includes(d) || /["\n\r]/.test(s)) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+
+    function parseCatalogCsv(text) {
+      const raw = parseCsv(text);
+      const errors = []; const groups = new Map(); let header = null; let fatal = false;
+      raw.forEach((cells, idx) => {
+        const n = idx + 1;
+        if (fatal || cells.every(c => !String(c).trim())) return;
+        if (String(cells[0]).trim().startsWith('#')) return;
+        if (!header) {
+          header = cells.map(catKey);
+          const miss = ['marca', 'modelo', 'fila', 'nombre'].filter(h => !header.includes(h));
+          if (miss.length) { errors.push({ line: n, msg: `Faltan columnas en la primera fila: ${miss.join(', ')}.` }); fatal = true; }
+          return;
+        }
+        const g = name => { const i = header.indexOf(name); return i >= 0 ? String(cells[i] ?? '').trim() : ''; };
+        const brand = g('marca'), model = g('modelo'), fila = catKey(g('fila'));
+        if (!brand || !model) { errors.push({ line: n, msg: 'Falta la marca o el modelo.' }); return; }
+        const gk = catKey(brand) + '|' + catKey(model);
+        if (!groups.has(gk)) groups.set(gk, { brand, model, type: '', specs: {}, torques: [], tasks: [], unit: null, active: null, errors: [] });
+        const G = groups.get(gk);
+        const err = m => { G.errors.push(m); errors.push({ line: n, msg: `${brand} ${model}: ${m}` }); };
+        const num = (s, label) => {
+          if (s === '') return 0;
+          const v = Number(s.replace(/[.\s]/g, '').replace(',', '.'));
+          if (!Number.isFinite(v) || v < 0) { err(`${label} "${s}" no es un número válido.`); return 0; }
+          return Math.round(v);
+        };
+        const tk = catKey(g('tipo'));
+        if (tk) {
+          const t = tk === 'moto' ? 'moto' : (tk === 'carro' || tk === 'auto') ? 'carro' : null;
+          if (!t) err(`Tipo "${g('tipo')}" no válido (usa moto o carro).`); else if (!G.type) G.type = t;
+        }
+        if (fila === 'ficha') {
+          const code = catKey(g('nombre')), val = g('valor');
+          const f = CAT_SPEC_FIELDS.find(x => catKey(x.code) === code);
+          if (f) { if (val) G.specs[f.key] = val; }
+          else if (code === 'unidad') {
+            const u = catKey(val);
+            if (u === 'km' || u === 'kilometros') G.unit = 'km';
+            else if (u === 'h' || u === 'hora' || u === 'horas') G.unit = 'h';
+            else if (val) err(`Unidad "${val}" no válida (usa km u horas).`);
+          } else if (code === 'activo') {
+            const a = catKey(val);
+            if (['si', '1', 'true', 'x'].includes(a)) G.active = true;
+            else if (['no', '0', 'false'].includes(a)) G.active = false;
+            else if (val) err(`Activo "${val}" no válido (usa si o no).`);
+          } else err(`Campo de ficha "${g('nombre')}" no reconocido.`);
+        } else if (fila === 'torque') {
+          if (!g('nombre') || !g('valor')) err('Un TORQUE necesita nombre (la pieza) y valor.');
+          else G.torques.push({ part: g('nombre'), value: g('valor') });
+        } else if (fila === 'tarea' || fila === 'plan') {
+          if (!g('nombre')) { err('Una TAREA necesita nombre.'); return; }
+          const action = catActionLetter(g('accion')), category = catCategory(g('categoria'));
+          if (!action) err(`Acción "${g('accion')}" no válida (Reemplazar, Inspeccionar, Lubricar o Ajustar).`);
+          if (!category) err(`Categoría "${g('categoria')}" no válida. Opciones: ${SERVICE_CATEGORIES.join(', ')}.`);
+          const km = num(g('km'), 'km'), months = num(g('meses'), 'Meses');
+          if (km === 0 && months === 0 && !G.errors.length) { /* permitido: tarea sin intervalo, el usuario la completa luego */ }
+          G.tasks.push({ task: g('nombre'), intervalKm: km, intervalMonths: months, action: action || 'R', category: category || 'Otro', notes: g('notas') });
+        } else err(`Fila "${g('fila')}" no válida (usa FICHA, TORQUE o TAREA).`);
+      });
+      if (!header && !errors.length) errors.push({ line: 1, msg: 'El archivo está vacío.' });
+      return { groups: [...groups.values()], errors };
+    }
+
+    function buildCatImportPlan(parsed) {
+      const items = parsed.groups.map(G => {
+        const existing = catAdmin.rows.find(r => catKey(r.brand) === catKey(G.brand) && catKey(r.model) === catKey(G.model));
+        const type = G.type || existing?.type || '';
+        const errs = [...G.errors];
+        if (!type) errs.push('Falta el tipo (moto o carro).');
+        return { G, existing, type, errs };
+      });
+      return { items, errors: parsed.errors };
+    }
+
+    function downloadTextFile(name, text, mime = 'text/csv;charset=utf-8') {
+      const blob = new Blob(['﻿' + text], { type: mime });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+    }
+
+    function downloadCatCsv(kind) {
+      const D = ';';
+      const line = arr => arr.map(v => csvCell(v, D)).join(D);
+      const out = [];
+      if (kind === 'template') {
+        out.push(
+          '# PLANTILLA DEL CATÁLOGO - cada línea es un dato. Las líneas que empiezan con # se ignoran.',
+          '# fila = FICHA (datos de la ficha), TORQUE (un torque) o TAREA (una tarea del plan de mantenimiento).',
+          '# FICHA: en "nombre" usa: aceite, filtro_aceite, bujia, pastillas_del, pastillas_tras, llanta_del, llanta_tras, presion_del, presion_tras, unidad (km u horas), activo (si o no). El dato va en "valor".',
+          '# TORQUE: "nombre" = pieza y "valor" = apriete (ej. 25 Nm).',
+          '# TAREA: "nombre" = tarea, km = cada cuántos km (u horas si la unidad es horas), meses = cada cuántos meses (0 si no aplica), accion = Reemplazar, Inspeccionar, Lubricar o Ajustar, categoria = ' + SERVICE_CATEGORIES.join(' / ') + '.',
+          '# Para un modelo nuevo basta con repetir marca, modelo y tipo (moto o carro) en cada línea. Si el modelo ya existe se actualiza solo lo que venga aquí.',
+          line(CAT_CSV_HEADER),
+          line(['Honda', 'CB 190R (2022)', 'moto', 'FICHA', 'aceite', '10W-30 JASO MA, 1,1 L', '', '', '', '', '']),
+          line(['Honda', 'CB 190R (2022)', 'moto', 'FICHA', 'llanta_del', '110/70-17', '', '', '', '', '']),
+          line(['Honda', 'CB 190R (2022)', 'moto', 'FICHA', 'llanta_tras', '140/70-17', '', '', '', '', '']),
+          line(['Honda', 'CB 190R (2022)', 'moto', 'TORQUE', 'Tornillo de drenaje', '12 Nm', '', '', '', '', '']),
+          line(['Honda', 'CB 190R (2022)', 'moto', 'TAREA', 'Cambio de aceite y filtro', '', '4000', '6', 'Reemplazar', 'Cambio de aceite', 'Lo que ocurra primero']),
+          line(['Honda', 'CB 190R (2022)', 'moto', 'TAREA', 'Revisión de válvulas', '', '12000', '0', 'Inspeccionar', 'Sincronización', ''])
+        );
+        downloadTextFile('plantilla_catalogo.csv', out.join('\r\n'));
+        return;
+      }
+      out.push(line(CAT_CSV_HEADER));
+      catAdmin.rows.forEach(r => {
+        const base = [r.brand, r.model, r.type];
+        const s = r.specs || {};
+        CAT_SPEC_FIELDS.forEach(f => { if (s[f.key]) out.push(line([...base, 'FICHA', f.code, s[f.key], '', '', '', '', ''])); });
+        if (s.usageUnit === 'h') out.push(line([...base, 'FICHA', 'unidad', 'horas', '', '', '', '', '']));
+        if (!r.isActive) out.push(line([...base, 'FICHA', 'activo', 'no', '', '', '', '', '']));
+        (s.torques || []).forEach(t => out.push(line([...base, 'TORQUE', t.part, t.value, '', '', '', '', ''])));
+        (r.manualSchedule || []).forEach(t => out.push(line([...base, 'TAREA', t.task, '', t.intervalKm || 0, t.intervalMonths || 0, (CAT_ACTIONS.find(a => a[0] === t.action) || ['R', 'Reemplazar'])[1], t.category || 'Otro', t.notes || ''])));
+      });
+      downloadTextFile('catalogo_modelos.csv', out.join('\r\n'));
+    }
+
+    // ---------- Pantalla ----------
+    async function openCatalogAdmin() {
+      if (isOfflineMode || !sbClient) { showToast('El administrador del catálogo requiere iniciar sesión con tu cuenta.', 'error'); return; }
+      const { data, error } = await sbClient.from('catalog_models').select('*').order('brand', { ascending: true }).order('model', { ascending: true });
+      if (error) { showToast('No se pudo leer el catálogo: ' + error.message, 'error'); return; }
+      closeModal();
+      catAdmin = { rows: (data || []).map(catRowFromDb), selId: null, draft: null, filter: '', dirty: false, plan: null };
+      document.getElementById('catAdminOverlay').classList.remove('hidden');
+      renderCatAdmin();
+    }
+    function closeCatAdmin() {
+      if (catAdmin.dirty && !window.confirm('Hay cambios sin guardar. ¿Cerrar de todos modos?')) return;
+      document.getElementById('catAdminOverlay').classList.add('hidden');
+      document.getElementById('catAdminOverlay').innerHTML = '';
+    }
+    function catListHtml() {
+      const f = catNorm(catAdmin.filter);
+      const list = catAdmin.rows.filter(r => !f || catNorm(r.brand + ' ' + r.model).includes(f));
+      if (!list.length) return '<p class="text-xs text-slate-500 py-2">Sin resultados.</p>';
+      return list.map(r => `
+        <button onclick="selectCatModel('${esc(r.id)}')" class="w-full text-left px-3 py-2 rounded-xl border text-xs flex items-center justify-between gap-2 ${r.id === catAdmin.selId ? 'bg-amber-500/15 border-amber-500/50 text-amber-200' : 'bg-slate-950 border-slate-800 text-slate-200 hover:border-slate-600'}">
+          <span class="truncate">${esc(r.brand)} ${esc(r.model)}</span>
+          <span class="shrink-0 text-[10px] uppercase ${r.isActive ? 'text-slate-500' : 'text-rose-400'}">${r.isActive ? esc(r.type) : 'inactivo'}</span>
+        </button>`).join('');
+    }
+    function catFilterInput(v) { catAdmin.filter = v; document.getElementById('catList').innerHTML = catListHtml(); }
+
+    function catImportPanelHtml() {
+      const p = catAdmin.plan;
+      if (!p) return '';
+      const ok = p.items.filter(i => !i.errs.length);
+      return `
+        <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-4 space-y-3">
+          <div class="text-sm font-bold text-amber-300">Vista previa de la importación</div>
+          ${p.items.length === 0 ? '<p class="text-xs text-slate-400">No se encontraron modelos en el archivo.</p>' : `
+          <div class="space-y-1.5">
+            ${p.items.map(i => `
+              <div class="text-xs rounded-xl px-3 py-2 border ${i.errs.length ? 'border-rose-800 bg-rose-950/40' : 'border-slate-800 bg-slate-950'}">
+                <div class="flex justify-between gap-2"><span class="font-semibold text-white">${esc(i.G.brand)} ${esc(i.G.model)}</span>
+                  <span class="${i.errs.length ? 'text-rose-300' : i.existing ? 'text-sky-300' : 'text-emerald-300'}">${i.errs.length ? 'Con errores' : i.existing ? 'Actualiza' : 'Nuevo'}</span></div>
+                <div class="text-slate-400">${Object.keys(i.G.specs).length} datos de ficha · ${i.G.torques.length} torques · ${i.G.tasks.length} tareas</div>
+              </div>`).join('')}
+          </div>`}
+          ${p.errors.length ? `<div class="text-[11px] text-rose-300 space-y-0.5 max-h-40 overflow-y-auto">${p.errors.map(e => `<div>Fila ${e.line}: ${esc(e.msg)}</div>`).join('')}</div>` : ''}
+          <p class="text-[11px] text-slate-500">En los modelos que ya existen solo se reemplaza lo que venga en el archivo (ficha, torques y/o tareas). Los modelos con errores no se importan.</p>
+          <div class="flex gap-2">
+            <button onclick="applyCatImport()" ${ok.length ? '' : 'disabled'} class="flex-1 py-2.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs disabled:opacity-40">Importar ${ok.length} modelo${ok.length === 1 ? '' : 's'}</button>
+            <button onclick="catAdmin.plan = null; renderCatAdmin()" class="px-4 py-2.5 rounded-xl bg-slate-800 text-slate-200 font-bold text-xs">Cancelar</button>
+          </div>
+        </div>`;
+    }
+
+    function renderCatAdmin() {
+      const el = document.getElementById('catAdminOverlay');
+      const btn = 'px-3 py-2 rounded-xl text-xs font-bold border';
+      el.innerHTML = `
+        <div class="max-w-3xl mx-auto p-4 space-y-4 pb-24">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-lg font-extrabold text-white">🛠 Administrar catálogo</h2>
+            <button onclick="closeCatAdmin()" class="px-3 py-1.5 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">Cerrar</button>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="newCatModel()" class="${btn} bg-amber-500 border-amber-500 text-slate-950">＋ Nuevo modelo</button>
+            <button onclick="document.getElementById('catCsvFile').click()" class="${btn} bg-slate-900 border-slate-700 text-slate-200">⬆ Importar CSV</button>
+            <button onclick="downloadCatCsv('export')" class="${btn} bg-slate-900 border-slate-700 text-slate-200">⬇ Exportar CSV</button>
+            <button onclick="downloadCatCsv('template')" class="${btn} bg-slate-900 border-slate-700 text-slate-200">📄 Plantilla CSV</button>
+            <input id="catCsvFile" type="file" accept=".csv,.txt,text/csv" class="hidden" onchange="handleCatCsvFile(event)" />
+          </div>
+          ${catImportPanelHtml()}
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2">
+            <input id="catFilter" type="search" placeholder="Buscar marca o modelo (${catAdmin.rows.length} en total)" value="${esc(catAdmin.filter)}" oninput="catFilterInput(this.value)"
+                   class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white" />
+            <div id="catList" class="space-y-1.5 max-h-56 overflow-y-auto">${catListHtml()}</div>
+          </div>
+          ${catAdmin.draft ? catFormHtml() : '<p class="text-xs text-slate-500 text-center py-6">Elige un modelo de la lista para editarlo, o crea uno nuevo.</p>'}
+        </div>`;
+    }
+
+    function selectCatModel(id) {
+      if (catAdmin.dirty && !window.confirm('Hay cambios sin guardar en este modelo. ¿Descartarlos?')) return;
+      const r = catAdmin.rows.find(x => x.id === id);
+      if (!r) return;
+      catAdmin.selId = id; catAdmin.draft = cloneDeep(r); catAdmin.draft.isNew = false; catAdmin.dirty = false;
+      renderCatAdmin();
+      document.getElementById('catForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    function newCatModel() {
+      if (catAdmin.dirty && !window.confirm('Hay cambios sin guardar. ¿Descartarlos?')) return;
+      catAdmin.selId = null; catAdmin.dirty = false;
+      catAdmin.draft = { id: '', type: 'moto', brand: '', model: '', specs: { torques: [] }, manualSchedule: [], isActive: true, isNew: true };
+      renderCatAdmin();
+      document.getElementById('catForm')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+
+    function catFormHtml() {
+      const d = catAdmin.draft, s = d.specs || {};
+      const cls = 'w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-white';
+      const lbl = 'block text-[11px] text-slate-400 mb-1';
+      const hours = s.usageUnit === 'h';
+      const torques = (s.torques || []).map((t, i) => `
+        <div class="flex gap-2">
+          <input id="ctPart_${i}" value="${esc(t.part)}" placeholder="Pieza" class="${cls}" />
+          <input id="ctVal_${i}" value="${esc(t.value)}" placeholder="Apriete" class="${cls}" />
+          <button onclick="catRemoveTorque(${i})" class="px-2 text-slate-500 hover:text-rose-400" title="Quitar">✕</button>
+        </div>`).join('');
+      const tasks = (d.manualSchedule || []).map((t, i) => `
+        <div class="bg-slate-950 border border-slate-800 rounded-xl p-3 space-y-2">
+          <div class="flex gap-2">
+            <input id="ckTask_${i}" value="${esc(t.task)}" placeholder="Tarea" class="${cls}" />
+            <button onclick="catRemoveTask(${i})" class="px-2 text-slate-500 hover:text-rose-400" title="Quitar">✕</button>
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="${lbl}">Cada cuántos ${hours ? 'horas' : 'km'}</label><input id="ckKm_${i}" type="number" min="0" value="${t.intervalKm || 0}" class="${cls}" /></div>
+            <div><label class="${lbl}">Cada cuántos meses</label><input id="ckMo_${i}" type="number" min="0" value="${t.intervalMonths || 0}" class="${cls}" /></div>
+            <div><label class="${lbl}">Acción</label><select id="ckAct_${i}" class="${cls}">${CAT_ACTIONS.map(([l, w]) => `<option value="${l}" ${t.action === l ? 'selected' : ''}>${w}</option>`).join('')}</select></div>
+            <div><label class="${lbl}">Categoría</label><select id="ckCat_${i}" class="${cls}">${SERVICE_CATEGORIES.map(c => `<option ${t.category === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></div>
+          </div>
+          <input id="ckNotes_${i}" value="${esc(t.notes || '')}" placeholder="Notas (opcional)" class="${cls}" />
+        </div>`).join('');
+      return `
+        <div id="catForm" class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4" oninput="catAdmin.dirty = true">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-amber-400">${d.isNew ? 'Nuevo modelo' : 'Editando modelo'}</h3>
+            ${d.isNew ? '' : `<span class="text-[10px] text-slate-500 break-all">${esc(d.id)}</span>`}
+          </div>
+          <div class="grid grid-cols-2 gap-2">
+            <div><label class="${lbl}">Tipo</label><select id="cfType" class="${cls}"><option value="moto" ${d.type === 'moto' ? 'selected' : ''}>Moto</option><option value="carro" ${d.type === 'carro' ? 'selected' : ''}>Carro</option></select></div>
+            <div><label class="${lbl}">Se mide en</label><select id="cfUnit" class="${cls}" onchange="catCollect(); renderCatAdmin()"><option value="km" ${hours ? '' : 'selected'}>Kilómetros</option><option value="h" ${hours ? 'selected' : ''}>Horas</option></select></div>
+            <div><label class="${lbl}">Marca</label><input id="cfBrand" value="${esc(d.brand)}" class="${cls}" /></div>
+            <div><label class="${lbl}">Modelo (con año)</label><input id="cfModel" value="${esc(d.model)}" placeholder="Ej: CB 190R (2022)" class="${cls}" /></div>
+          </div>
+          <label class="flex items-center gap-2 text-xs text-slate-300"><input id="cfActive" type="checkbox" ${d.isActive ? 'checked' : ''} /> Activo (aparece al crear un vehículo)</label>
+
+          <div class="space-y-2">
+            <div class="text-xs font-bold text-white">Ficha técnica</div>
+            <div class="grid grid-cols-2 gap-2">
+              ${CAT_SPEC_FIELDS.map(f => `<div class="${f.wide ? 'col-span-2' : ''}"><label class="${lbl}">${f.label}</label><input id="cs_${f.key}" value="${esc(s[f.key] || '')}" class="${cls}" /></div>`).join('')}
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between"><div class="text-xs font-bold text-white">Torques</div>
+              <button onclick="catAddTorque()" class="text-xs font-bold text-amber-400">＋ Torque</button></div>
+            ${torques || '<p class="text-[11px] text-slate-500">Sin torques.</p>'}
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between"><div class="text-xs font-bold text-white">Plan de mantenimiento</div>
+              <button onclick="catAddTask()" class="text-xs font-bold text-amber-400">＋ Tarea</button></div>
+            ${tasks || '<p class="text-[11px] text-slate-500">Sin tareas.</p>'}
+          </div>
+
+          <div class="flex gap-2 pt-2">
+            <button onclick="saveCatModel()" class="flex-1 py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Guardar cambios</button>
+            ${d.isNew ? '' : '<button onclick="deleteCatModel()" class="px-4 py-3 rounded-xl bg-rose-950 border border-rose-800 text-rose-200 font-bold text-xs">Eliminar</button>'}
+          </div>
+        </div>`;
+    }
+
+    // Lee el formulario y lo deja en el borrador
+    function catCollect() {
+      const d = catAdmin.draft; if (!d) return;
+      const v = id => document.getElementById(id)?.value ?? '';
+      d.type = v('cfType') || d.type; d.brand = v('cfBrand').trim(); d.model = v('cfModel').trim();
+      d.isActive = !!document.getElementById('cfActive')?.checked;
+      d.specs = d.specs || {};
+      CAT_SPEC_FIELDS.forEach(f => { const x = v('cs_' + f.key).trim(); if (x) d.specs[f.key] = x; else delete d.specs[f.key]; });
+      if (v('cfUnit') === 'h') d.specs.usageUnit = 'h'; else delete d.specs.usageUnit;
+      d.specs.torques = (d.specs.torques || []).map((t, i) => ({ part: v('ctPart_' + i).trim(), value: v('ctVal_' + i).trim() }));
+      d.manualSchedule = (d.manualSchedule || []).map((t, i) => ({
+        task: v('ckTask_' + i).trim(), intervalKm: Math.max(0, Math.round(Number(v('ckKm_' + i)) || 0)), intervalMonths: Math.max(0, Math.round(Number(v('ckMo_' + i)) || 0)),
+        action: v('ckAct_' + i) || 'R', category: v('ckCat_' + i) || 'Otro', notes: v('ckNotes_' + i).trim()
+      }));
+    }
+    function catAddTorque() { catCollect(); catAdmin.draft.specs.torques.push({ part: '', value: '' }); catAdmin.dirty = true; renderCatAdmin(); }
+    function catRemoveTorque(i) { catCollect(); catAdmin.draft.specs.torques.splice(i, 1); catAdmin.dirty = true; renderCatAdmin(); }
+    function catAddTask() { catCollect(); catAdmin.draft.manualSchedule.push({ task: '', intervalKm: 0, intervalMonths: 0, action: 'R', category: 'Otro', notes: '' }); catAdmin.dirty = true; renderCatAdmin(); }
+    function catRemoveTask(i) { catCollect(); catAdmin.draft.manualSchedule.splice(i, 1); catAdmin.dirty = true; renderCatAdmin(); }
+
+    function catDbError(error) {
+      const m = String(error?.message || error);
+      showToast(/row-level security|policy|permission/i.test(m)
+        ? 'Sin permiso para editar el catálogo. Ejecuta primero el SQL "permisos_admin_catalogo.sql" en Supabase.'
+        : 'No se pudo guardar: ' + m, 'error');
+    }
+    async function refreshAppCatalog() { try { await loadCatalogFromSupabase(); } catch (e) { /* el catálogo de la app se actualizará al recargar */ } }
+
+    async function saveCatModel() {
+      catCollect();
+      const d = catAdmin.draft;
+      if (!d.brand || !d.model) { showToast('Escribe la marca y el modelo.', 'error'); return; }
+      const specs = cloneDeep(d.specs || {});
+      specs.torques = (specs.torques || []).filter(t => t.part && t.value);
+      const plan = (d.manualSchedule || []).filter(t => t.task);
+      if ((d.manualSchedule || []).length !== plan.length) { showToast('Hay tareas sin nombre. Complétalas o quítalas.', 'error'); return; }
+      const id = d.isNew ? catSlugId(d.brand, d.model) : d.id;
+      if (d.isNew && catAdmin.rows.some(r => r.id === id || (catKey(r.brand) === catKey(d.brand) && catKey(r.model) === catKey(d.model)))) {
+        showToast('Ya existe un modelo con esa marca y nombre. Selecciónalo en la lista para editarlo.', 'error'); return;
+      }
+      const payload = { id, type: d.type, brand: d.brand, model: d.model, specs, manual_schedule: plan, is_active: d.isActive };
+      const { error } = await sbClient.from('catalog_models').upsert(payload, { onConflict: 'id' });
+      if (error) { catDbError(error); return; }
+      const row = catRowFromDb(payload);
+      const i = catAdmin.rows.findIndex(r => r.id === id);
+      if (i >= 0) catAdmin.rows[i] = row; else catAdmin.rows.push(row);
+      catAdmin.rows.sort((a, b) => (a.brand + a.model).localeCompare(b.brand + b.model));
+      catAdmin.selId = id; catAdmin.draft = { ...cloneDeep(row), isNew: false }; catAdmin.dirty = false;
+      renderCatAdmin();
+      await refreshAppCatalog();
+      showToast('Modelo guardado en el catálogo.');
+    }
+
+    async function deleteCatModel() {
+      const d = catAdmin.draft; if (!d || d.isNew) return;
+      if (!(await confirmDelete(`¿Eliminar "${d.brand} ${d.model}" del catálogo? Los vehículos que ya creaste con este modelo no se afectan.`))) return;
+      const { error } = await sbClient.from('catalog_models').delete().eq('id', d.id);
+      if (error) { catDbError(error); return; }
+      catAdmin.rows = catAdmin.rows.filter(r => r.id !== d.id);
+      catAdmin.selId = null; catAdmin.draft = null; catAdmin.dirty = false;
+      renderCatAdmin(); await refreshAppCatalog(); showToast('Modelo eliminado.');
+    }
+
+    function handleCatCsvFile(ev) {
+      const file = ev.target.files?.[0]; ev.target.value = '';
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => { catAdmin.plan = buildCatImportPlan(parseCatalogCsv(String(reader.result || ''))); renderCatAdmin(); };
+      reader.onerror = () => showToast('No se pudo leer el archivo.', 'error');
+      reader.readAsText(file, 'UTF-8');
+    }
+
+    async function applyCatImport() {
+      const ok = (catAdmin.plan?.items || []).filter(i => !i.errs.length);
+      if (!ok.length) return;
+      const payloads = ok.map(({ G, existing, type }) => {
+        const specs = { ...(existing?.specs || {}), ...G.specs };
+        if (G.unit === 'h') specs.usageUnit = 'h'; else if (G.unit === 'km') delete specs.usageUnit;
+        specs.torques = G.torques.length ? G.torques : (existing?.specs?.torques || []);
+        return {
+          id: existing ? existing.id : catSlugId(G.brand, G.model), type,
+          brand: existing ? existing.brand : G.brand, model: existing ? existing.model : G.model,
+          specs, manual_schedule: G.tasks.length ? G.tasks : (existing?.manualSchedule || []),
+          is_active: G.active !== null ? G.active : (existing ? existing.isActive : true)
+        };
+      });
+      const { error } = await sbClient.from('catalog_models').upsert(payloads, { onConflict: 'id' });
+      if (error) { catDbError(error); return; }
+      payloads.forEach(p => { const row = catRowFromDb(p); const i = catAdmin.rows.findIndex(r => r.id === p.id); if (i >= 0) catAdmin.rows[i] = row; else catAdmin.rows.push(row); });
+      catAdmin.rows.sort((a, b) => (a.brand + a.model).localeCompare(b.brand + b.model));
+      catAdmin.plan = null; catAdmin.selId = null; catAdmin.draft = null; catAdmin.dirty = false;
+      renderCatAdmin(); await refreshAppCatalog();
+      showToast(`Se importaron ${payloads.length} modelo${payloads.length === 1 ? '' : 's'}.`);
     }
 
     // =========================================================================
