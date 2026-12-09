@@ -210,7 +210,7 @@
         </button>
         <button onclick="switchTab('specs')" data-tab="specs" class="nav-btn flex flex-col items-center py-1.5 rounded-xl text-[11px] font-semibold">
           <span class="text-base">🔩</span>
-          <span>Torques</span>
+          <span>Ficha</span>
         </button>
       </div>
     </nav>
@@ -3199,6 +3199,14 @@
             <div class="max-h-40 overflow-y-auto space-y-1 text-xs text-slate-300">
               ${catalog.map(c => `<div class="py-1 border-b border-slate-900 flex justify-between"><span>${esc(c.brand)} ${esc(c.model)}</span><span class="text-slate-500 uppercase text-[10px]">${esc(c.type)}</span></div>`).join('')}
             </div>
+          </div>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-1.5">
+            <div class="text-xs font-bold text-amber-400">Acerca de</div>
+            <p class="text-sm font-extrabold text-white">Mi Garaje PRO</p>
+            <p class="text-[11px] text-slate-400">Desarrollado por</p>
+            <p class="text-xs text-slate-200 font-semibold">Lenin Velez</p>
+            <a href="mailto:Lenninvelez@gmail.com" class="text-xs text-amber-400 underline break-all">Lenninvelez@gmail.com</a>
           </div>
 
           <button onclick="handleSignOut(); closeModal();"
