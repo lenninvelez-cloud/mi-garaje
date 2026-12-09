@@ -1,6 +1,6 @@
 // Service worker de Mi Garaje PRO.
 // Sube VERSION cada vez que publiques cambios para que los celulares se actualicen.
-const VERSION = 'mg-v4';
+const VERSION = 'mg-v5';
 const CORE = ['./', './index.html', './app.css', './supabase.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
 
