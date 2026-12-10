@@ -2,7 +2,7 @@
 <html lang="es" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="mobile-web-app-capable" content="yes" />
@@ -19,6 +19,22 @@
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     body { font-family: 'Inter', sans-serif; }
+    /* Visualización accesible (Configuración): letra más grande y alto contraste */
+    html.vz-1 { font-size: 112.5%; }
+    html.vz-2 { font-size: 125%; }
+    html.vz-1 .text-\[9px\], html.vz-1 .text-\[10px\], html.vz-2 .text-\[9px\], html.vz-2 .text-\[10px\] { font-size: 0.75rem; }
+    html.vz-1 .text-\[11px\], html.vz-2 .text-\[11px\] { font-size: 0.8125rem; }
+    html.vz-1 input, html.vz-1 select, html.vz-1 textarea, html.vz-2 input, html.vz-2 select, html.vz-2 textarea { font-size: 1rem; }
+    html.vz-1 nav .text-\[11px\], html.vz-2 nav .text-\[11px\] { font-size: 11px; }
+    html.vz-1 nav, html.vz-2 nav { padding-left: 0.25rem; padding-right: 0.25rem; }
+    html.vz-2 #userEmailLabel { max-width: 12rem; }
+    html.hc .text-slate-600 { color: #94a3b8; }
+    html.hc .text-slate-500 { color: #cbd5e1; }
+    html.hc .text-slate-400 { color: #e2e8f0; }
+    html.hc .text-slate-300 { color: #f8fafc; }
+    html.hc .border-slate-800 { border-color: #475569; }
+    html.hc .border-slate-700 { border-color: #64748b; }
+    html.hc ::placeholder { color: #94a3b8; opacity: 1; }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
     @keyframes fadeIn {
@@ -98,6 +114,7 @@
       </div>
 
       <!-- Formulario de Login / Registro -->
+      <button type="button" onclick="cycleViewSize()" class="w-full py-2 rounded-xl bg-slate-950 border border-slate-800 text-xs font-semibold text-slate-300">Aa Tamaño de letra: <span class="view-size-label text-amber-400">Normal</span> (toca para cambiar)</button>
       <form id="authForm" onsubmit="handleAuthSubmit(event)" class="space-y-4">
         <div class="grid grid-cols-2 gap-1 p-1 bg-slate-950 rounded-xl border border-slate-800">
           <button type="button" id="tabLoginBtn" onclick="setAuthMode('login')"
@@ -147,13 +164,13 @@
   <div id="appContainer" class="hidden max-w-5xl mx-auto pb-28">
     <!-- Header superior -->
     <header class="sticky top-0 z-30 bg-slate-950/90 backdrop-blur-md border-b border-slate-800/80 px-4 py-3">
-      <div class="flex items-center justify-between gap-2">
-        <div class="flex items-center gap-2.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
           <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-slate-950 font-black shadow">
             MG
           </div>
           <div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
               <h1 class="text-base font-extrabold text-white leading-tight">Mi Garaje <span class="text-amber-400">PRO</span></h1>
               <span id="syncStatusBadge" class="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-semibold">
                 Nube Activa
@@ -260,6 +277,23 @@
 
     // Algunos entornos (vistas previas, modo privado) bloquean localStorage.
     // Con esto la app sigue funcionando en vez de quedarse muerta.
+    // Preferencias de visualización (por dispositivo): tamaño de letra 0/1/2 y alto contraste
+    const VIEW_SIZES = ['Normal', 'Grande', 'Muy grande'];
+    let viewPrefs = { size: 0, contrast: false };
+    function applyViewPrefs() {
+      const c = document.documentElement.classList;
+      c.remove('vz-1', 'vz-2', 'hc');
+      if (viewPrefs.size > 0) c.add('vz-' + viewPrefs.size);
+      if (viewPrefs.contrast) c.add('hc');
+      document.querySelectorAll('.view-size-label').forEach(e => { e.textContent = VIEW_SIZES[viewPrefs.size]; });
+    }
+    function saveViewPrefs() { try { localStorage.setItem('mg_view', JSON.stringify(viewPrefs)); } catch (e) { /* sin almacenamiento */ } applyViewPrefs(); }
+    function setViewSize(n) { viewPrefs.size = n; saveViewPrefs(); if (!document.getElementById('modalBackdrop').classList.contains('hidden')) openOptionsModal(); }
+    function cycleViewSize() { viewPrefs.size = (viewPrefs.size + 1) % 3; saveViewPrefs(); }
+    function toggleContrast() { viewPrefs.contrast = !viewPrefs.contrast; saveViewPrefs(); openOptionsModal(); }
+    try { const sv = JSON.parse(localStorage.getItem('mg_view') || 'null'); if (sv) viewPrefs = { size: [0, 1, 2].includes(sv.size) ? sv.size : 0, contrast: !!sv.contrast }; } catch (e) { /* valores por defecto */ }
+    applyViewPrefs();
+
     const safeStore = {
       get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
       set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -3195,6 +3229,19 @@
             </div>
             <button type="submit" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">Guardar mis datos</button>
           </form>
+
+          <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-3">
+            <div class="text-xs font-bold text-amber-400">Visualización</div>
+            <p class="text-[11px] text-slate-400">Letra más grande para leer con más comodidad. Se guarda en este dispositivo.</p>
+            <div class="grid grid-cols-3 gap-2">
+              ${[0, 1, 2].map(n => `<button onclick="setViewSize(${n})" class="py-2.5 rounded-xl border font-bold ${viewPrefs.size === n ? 'bg-amber-500 border-amber-500 text-slate-950' : 'bg-slate-900 border-slate-700 text-slate-200'}">
+                <span class="block ${['text-sm', 'text-base', 'text-xl'][n]}">Aa</span><span class="block text-[10px] font-semibold">${VIEW_SIZES[n]}</span></button>`).join('')}
+            </div>
+            <button onclick="toggleContrast()" class="w-full flex items-center justify-between px-3 py-2.5 rounded-xl border bg-slate-900 border-slate-700 text-xs text-slate-200 font-semibold">
+              <span>Alto contraste (textos más claros)</span>
+              <span class="px-2 py-0.5 rounded-lg text-[11px] font-bold ${viewPrefs.contrast ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${viewPrefs.contrast ? 'Activado' : 'Apagado'}</span>
+            </button>
+          </div>
 
           <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2">
             <div class="text-xs font-bold text-amber-400">Modelos en Catálogo Maestro (${catalog.length})</div>
