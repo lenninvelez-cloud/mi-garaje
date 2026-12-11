@@ -3263,8 +3263,6 @@
 
           <div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2">
             <div class="text-xs font-bold text-amber-400">Modelos en Catálogo Maestro (${catalog.length})</div>
-            ${isCatalogAdmin() ? `<button onclick="openCatalogAdmin()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">🛠 Administrar catálogo</button>
-            <button onclick="openUsersAdmin()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-bold text-xs">👥 Usuarios de la app</button>` : ''}
             <div class="max-h-40 overflow-y-auto space-y-1 text-xs text-slate-300">
               ${catalog.map(c => `<div class="py-1 border-b border-slate-900 flex justify-between"><span>${esc(c.brand)} ${esc(c.model)}</span><span class="text-slate-500 uppercase text-[10px]">${esc(c.type)}</span></div>`).join('')}
             </div>
@@ -3277,6 +3275,12 @@
             <p class="text-xs text-slate-200 font-semibold">Lenin Velez</p>
             <a href="mailto:Lenninvelez@gmail.com" class="text-xs text-amber-400 underline break-all">Lenninvelez@gmail.com</a>
           </div>
+
+          ${isCatalogAdmin() ? `<div class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 space-y-2">
+            <div class="text-xs font-bold text-amber-400">Administración</div>
+            <button onclick="openCatalogAdmin()" class="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">🛠 Administrar catálogo</button>
+            <button onclick="openUsersAdmin()" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 font-bold text-xs">👥 Usuarios de la app</button>
+          </div>` : ''}
 
           <button onclick="handleSignOut(); closeModal();"
                   class="w-full py-3 rounded-xl bg-rose-950 hover:bg-rose-900 text-rose-200 border border-rose-800 font-bold text-xs">
