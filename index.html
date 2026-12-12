@@ -3223,11 +3223,25 @@
     }
 
     // ===== Listado resumen de todos los vehículos (mismo formato de la hoja de vida) =====
+    // Todo Riesgo y Responsabilidad Civil son excluyentes (el todo riesgo ya incluye la RC):
+    // se muestra el que esté vigente; si ninguno lo está, el más reciente.
+    function pickInsurance(v) {
+      const tr = nextDocExpiry(v.id, 'Seguro Todo Riesgo');
+      const rc = nextDocExpiry(v.id, 'Responsabilidad Civil');
+      if (tr && rc) {
+        if (tr.days >= 0 && rc.days < 0) return tr;
+        if (rc.days >= 0 && tr.days < 0) return rc;
+        return tr.days >= rc.days ? tr : rc;
+      }
+      return tr || rc || null;
+    }
+
     function summaryDocCell(v, name) {
-      const n = nextDocExpiry(v.id, name);
+      const n = name === 'SEGURO' ? pickInsurance(v) : nextDocExpiry(v.id, name);
       if (!n) return '<span class="pv-sub">Sin registro</span>';
       const d = n.days;
-      const when = `<span style="white-space:nowrap">${fmtDate(n.doc.expiryDate)}</span>`;
+      const kind = name === 'SEGURO' ? `<span class="pv-sub">${n.doc.name === 'Responsabilidad Civil' ? 'Resp. civil' : 'Todo riesgo'}</span><br>` : '';
+      const when = `${kind}<span style="white-space:nowrap">${fmtDate(n.doc.expiryDate)}</span>`;
       if (d < 0) return `${when}<br><span class="pv-bad">Vencido hace ${-d} d</span>`;
       if (d === 0) return `${when}<br><span class="pv-bad">Vence hoy</span>`;
       if (d <= 30) return `${when}<br><strong>Por vencer (${d} d)</strong>`;
@@ -3254,7 +3268,7 @@
         const cells = [
           `<span style="white-space:nowrap">${v.type === 'moto' ? 'Moto' : 'Carro'}</span>`, `<strong style="white-space:nowrap">${esc(v.plate)}</strong>`, esc(v.brand), esc(v.model), `<span style="white-space:nowrap">${esc(v.year)}</span>`,
           `<span style="white-space:nowrap">${uRead(v, v.odometer)}</span>`,
-          summaryDocCell(v, 'SOAT'), summaryDocCell(v, 'Revisión Técnico-Mecánica'), summaryDocCell(v, 'Seguro Todo Riesgo'), summaryDocCell(v, 'Impuesto Vehicular'),
+          summaryDocCell(v, 'SOAT'), summaryDocCell(v, 'Revisión Técnico-Mecánica'), summaryDocCell(v, 'SEGURO'), summaryDocCell(v, 'Impuesto Vehicular'),
           maint, alerts, last
         ];
         return `<tr>${cells.map((c, i) => `<td data-label="${heads[i]}">${c}</td>`).join('')}</tr>`;
