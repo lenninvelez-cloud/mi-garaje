@@ -1347,6 +1347,8 @@
             ${stat(totalOpenIssues, 'Novedades', totalOpenIssues ? 'text-amber-400' : 'text-emerald-400')}
             ${stat(withPending, 'Mant. pendiente', withPending ? 'text-amber-400' : 'text-emerald-400')}
           </div>
+
+          ${state.vehicles.length ? `<button onclick="openSummaryListModal()" class="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-300 font-bold text-xs">📋 Listado resumen de vehículos</button>` : ''}
         </div>
       `;
     }
@@ -3218,6 +3220,136 @@
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       closeModal();
       showToast(`Descargado: ${name}. Búscalo en Descargas y ábrelo con Chrome.`);
+    }
+
+    // ===== Listado resumen de todos los vehículos (mismo formato de la hoja de vida) =====
+    function summaryDocCell(v, name) {
+      const n = nextDocExpiry(v.id, name);
+      if (!n) return '<span class="pv-sub">Sin registro</span>';
+      const d = n.days;
+      const when = `<span style="white-space:nowrap">${fmtDate(n.doc.expiryDate)}</span>`;
+      if (d < 0) return `${when}<br><span class="pv-bad">Vencido hace ${-d} d</span>`;
+      if (d === 0) return `${when}<br><span class="pv-bad">Vence hoy</span>`;
+      if (d <= 30) return `${when}<br><strong>Por vencer (${d} d)</strong>`;
+      return `${when}<br><span class="pv-sub">Vigente (${d} d)</span>`;
+    }
+
+    function buildSummaryListHtml() {
+      const heads = ['Tipo', 'Placa', 'Marca', 'Línea', 'Año', 'Kilometraje', 'SOAT', 'Técnico-mecánica', 'Seguro', 'Impuesto', 'Mantenimiento', 'Alertas abiertas', 'Último reporte de uso'];
+      let pending = 0, openTotal = 0;
+      const rows = state.vehicles.map(v => {
+        const sts = (v.manualSchedule || []).map(t => getTaskStatus(v, t).state);
+        const over = sts.filter(s => s === 'overdue').length;
+        const soon = sts.filter(s => s === 'soon').length;
+        if (over + soon) pending++;
+        const maint = !sts.length ? '<span class="pv-sub">Sin plan</span>'
+          : !(over + soon) ? 'Al día'
+          : `${over ? '<span class="pv-bad">' : '<strong>'}Pendientes (${over + soon})${over ? '</span>' : '</strong>'}<br><span class="pv-sub">${over} vencida(s) • ${soon} próxima(s)</span>`;
+        const open = state.issues.filter(i => i.vehicleId === v.id && !i.resolved);
+        openTotal += open.length;
+        const high = open.filter(i => i.criticality === 'alta').length;
+        const alerts = !open.length ? 'Ninguna' : `${high ? '<span class="pv-bad">' : '<strong>'}${open.length}${high ? '</span>' : '</strong>'}${high ? `<br><span class="pv-sub">${high} de criticidad alta</span>` : ''}`;
+        const age = odometerAge(v);
+        const last = age.days === null ? '<span class="pv-sub">Sin fecha</span>' : `<span style="white-space:nowrap">${fmtDate(v.specs.odometerDate)}</span><br><span class="pv-sub">${age.short}</span>`;
+        const cells = [
+          `<span style="white-space:nowrap">${v.type === 'moto' ? 'Moto' : 'Carro'}</span>`, `<strong style="white-space:nowrap">${esc(v.plate)}</strong>`, esc(v.brand), esc(v.model), `<span style="white-space:nowrap">${esc(v.year)}</span>`,
+          `<span style="white-space:nowrap">${uRead(v, v.odometer)}</span>`,
+          summaryDocCell(v, 'SOAT'), summaryDocCell(v, 'Revisión Técnico-Mecánica'), summaryDocCell(v, 'Seguro Todo Riesgo'), summaryDocCell(v, 'Impuesto Vehicular'),
+          maint, alerts, last
+        ];
+        return `<tr>${cells.map((c, i) => `<td data-label="${heads[i]}">${c}</td>`).join('')}</tr>`;
+      });
+      const table = rows.length
+        ? `<div class="pv-scroll pv-wide"><table><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+        : '<p class="pv-empty">No hay vehículos registrados.</p>';
+      return `
+        <div class="pv-head">
+          <div>
+            <h1>Listado resumen de vehículos</h1>
+            <div class="pv-sub">Generado el ${fmtDate(todayISO())} • Mi Garaje PRO</div>
+          </div>
+          <div class="pv-plate">${state.vehicles.length}</div>
+        </div>
+        <h2>Resumen</h2>
+        <div class="pv-grid">
+          <div><div class="pv-k">Vehículos</div><div class="pv-v">${state.vehicles.length}</div></div>
+          <div><div class="pv-k">Con mantenimiento pendiente</div><div class="pv-v">${pending}</div></div>
+          <div><div class="pv-k">Alertas abiertas</div><div class="pv-v">${openTotal}</div></div>
+        </div>
+        <h2>Vehículos</h2>${table}
+        <div class="pv-foot">Documento generado por Mi Garaje PRO el ${fmtDate(todayISO())}. La información corresponde a los datos registrados por el propietario. Las alertas abiertas son novedades mecánicas sin resolver; "Último reporte de uso" es la fecha de la última actualización del ${'kilometraje u horas'}.</div>`;
+    }
+
+    const SUMMARY_EXTRA_CSS = `
+      @media screen and (min-width:601px){.pv-wide table{min-width:1000px}.pv-wide td:nth-child(4){min-width:130px}#printArea{max-width:1180px}}
+      @media print{@page{size:A4 landscape;margin:10mm}.pv-wide td,.pv-wide th{font-size:8.5px;padding:3px 3px}.pv-wide .pv-sub{font-size:8px}}`;
+
+    function openSummaryListModal() {
+      openModal(`
+        <div class="space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="text-base font-extrabold text-white">Listado resumen de vehículos</h3>
+            <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">✕</button>
+          </div>
+          <p class="text-xs text-slate-400">Una fila por vehículo: tipo, placa, marca, línea, año, kilometraje, SOAT, técnico-mecánica, seguro, impuesto, estado del mantenimiento, alertas abiertas y último reporte de uso.</p>
+          <div class="space-y-2">
+            <button onclick="exportSummaryList('html')" class="w-full py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs">⬇ Descargar archivo (HTML)</button>
+            ${canShareFiles() ? `<button onclick="exportSummaryList('share')" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs">Compartir (WhatsApp, correo…)</button>` : ''}
+            <button onclick="exportSummaryList('print')" class="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold text-xs">🖨 Imprimir o guardar como PDF</button>
+          </div>
+          <p class="text-[11px] text-slate-500">El archivo HTML se abre en cualquier navegador, también en el celular. Para el PDF se imprime en horizontal.</p>
+        </div>`);
+    }
+
+    async function exportSummaryList(mode) {
+      const title = 'Listado resumen de vehículos';
+      const name = `${title} ${todayISO()}`;
+      if (mode === 'print') {
+        const area = document.getElementById('printArea');
+        area.innerHTML = buildSummaryListHtml();
+        const st = document.createElement('style');
+        st.id = 'summaryPrintCss';
+        st.textContent = SUMMARY_EXTRA_CSS;
+        document.head.appendChild(st);
+        closeModal();
+        const oldTitle = document.title;
+        document.title = name;
+        const cleanup = () => {
+          document.title = oldTitle;
+          area.innerHTML = '';
+          st.remove();
+          window.removeEventListener('afterprint', cleanup);
+        };
+        window.addEventListener('afterprint', cleanup);
+        setTimeout(() => window.print(), 150);
+        return;
+      }
+      const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(title)}</title><style>${SHEET_STANDALONE_CSS}${SUMMARY_EXTRA_CSS}</style></head><body><div class="bar"><span>${esc(title)}</span><button onclick="window.print()">Imprimir / PDF</button></div><div id="printArea">${buildSummaryListHtml()}</div></body></html>`;
+      const file = name + '.html';
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      if (mode === 'share') {
+        try {
+          const f = new File([blob], file, { type: 'text/html' });
+          if (navigator.canShare && navigator.canShare({ files: [f] })) {
+            await navigator.share({ files: [f], title: file });
+            closeModal();
+            return;
+          }
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+        showToast('Este navegador no permite compartir el archivo; se descargará.', 'error');
+      }
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = file;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      closeModal();
+      showToast(`Descargado: ${file}. Búscalo en Descargas y ábrelo con Chrome.`);
     }
 
     function openOptionsModal() {
